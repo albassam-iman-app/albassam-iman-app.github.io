@@ -128,6 +128,7 @@
       rot.style.transform = 'rotate(0deg)';
       return;
     }
+    if (msg.style.cssText) msg.style.cssText = '';
     var d = diff(qibla, cur), ad = Math.abs(d);
     var ok = okState ? ad <= TOL + 3 : ad <= TOL;
     okState = ok;
@@ -168,6 +169,9 @@
     if (e.beta != null && e.gamma != null) tilt = Math.max(Math.abs(e.beta), Math.abs(e.gamma));
     if (src === 'abs' && e.type === 'deviceorientation' && window._bqAbsSeen) return; // خلي المطلق هو الأساس
     if (e.type === 'deviceorientationabsolute') window._bqAbsSeen = true;
+    feed(h);
+  }
+  function feed(h) {
     var now = Date.now();
     if (now - lastEv < 30) return; // حد أقصى ~30 تحديث في الثانية
     lastEv = now;
@@ -185,22 +189,50 @@
     if (!raf) raf = requestAnimationFrame(tick);
   }
 
+  function quatHeading(q) {
+    var x = q[0], y = q[1], z = q[2], w = q[3];
+    var m33 = 1 - 2 * (x * x + y * y);
+    if (m33 > 0.6) return norm(deg(Math.atan2(2 * (x * y - z * w), 1 - 2 * (x * x + z * z)))); // مفرود: رأس الموبايل
+    return norm(deg(Math.atan2(-2 * (x * z + y * w), -2 * (y * z - x * w)))); // واقف: الكاميرا الخلفية
+  }
+  var aos = null;
+  function startAOS() {
+    try {
+      if (!('AbsoluteOrientationSensor' in window) || aos) return;
+      var sn = new window.AbsoluteOrientationSensor({ frequency: 30, referenceFrame: 'device' });
+      sn.addEventListener('reading', function () { if (sn.quaternion) feed(quatHeading(sn.quaternion)); });
+      sn.addEventListener('error', function () {});
+      sn.start(); aos = sn;
+    } catch (e) { aos = null; }
+  }
+  function stopAOS() { try { if (aos) aos.stop(); } catch (e) {} aos = null; }
+  function showTapBtn() {
+    var ib = el && el.querySelector('#bq-ios');
+    if (ib && !ib.firstChild) {
+      ib.innerHTML = '<button type="button" class="bq-btn" id="bq-start">🧭 فعّل البوصلة</button>';
+      ib.firstChild.onclick = start;
+    }
+  }
+  var T1 = 0, T2 = 0;
   function listen() {
     if (running) return;
     running = true;
     window.addEventListener('deviceorientationabsolute', onOrient, true);
     window.addEventListener('deviceorientation', onOrient, true);
+    startAOS();
     var ib = el && el.querySelector('#bq-ios'); if (ib) ib.innerHTML = '';
     paintLive();
-    setTimeout(function () {
+    T1 = setTimeout(function () { if (running && heading == null && el && needsTap()) showTapBtn(); }, 2000);
+    T2 = setTimeout(function () {
       if (running && heading == null && el) {
         var m = el.querySelector('#bq-msg');
-        if (m) m.textContent = 'الجهاز ده مش بيدّي اتجاه الشمال (غالباً كمبيوتر أو متصفح مش بيدعم البوصلة). الزاوية المكتوبة تحت تفضل صح.';
+        if (m) m.textContent = 'مش جايلنا قراءة من حساس الاتجاه. غالباً حساسات الحركة متقفلة للموقع ده: دوس على القفل 🔒 (أو ⚙️) جنب العنوان ← «الأذونات» ← «حساسات الحركة» ← «السماح»، وبعدين ارجع هنا. ولو الجهاز مفيهوش بوصلة، الزاوية المكتوبة تحت تفضل صح.';
+        m.style.cssText = 'height:auto;line-height:1.6;white-space:normal;font-size:13px;font-weight:500';
       }
-    }, 3000);
+    }, 3500);
   }
   function unlisten() {
-    running = false; heading = null; target = null; fx = fy = null; shownAd = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    running = false; clearTimeout(T1); clearTimeout(T2); stopAOS(); heading = null; target = null; fx = fy = null; shownAd = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
     window.removeEventListener('deviceorientationabsolute', onOrient, true);
     window.removeEventListener('deviceorientation', onOrient, true);
     paintLive();
@@ -211,20 +243,20 @@
   function start() {
     var DOE = window.DeviceOrientationEvent;
     DOE.requestPermission().then(function (r) {
-      if (r === 'granted') { motionOk = true; listen(); }
+      if (r === 'granted') { motionOk = true; var ib = el && el.querySelector('#bq-ios'); if (ib) ib.innerHTML = ''; if (running) unlisten(); listen(); }
       else { var m = el && el.querySelector('#bq-msg'); if (m) m.textContent = 'محتاج تسمح للمتصفح بحساس الحركة والاتجاه عشان البوصلة تشتغل.'; }
     }).catch(function () { var m = el && el.querySelector('#bq-msg'); if (m) m.textContent = 'تعذّر تشغيل البوصلة.'; });
   }
   /* بتشتغل لوحدها أول ما الموقع يتسمح. الآيفون بس بيفرض لمسة لإذن الحركة */
+  function isIOS() { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function ensureSensor() {
     if (!el || !loc || running) return;
+    if (needsTap() && isIOS() && !motionOk) { showTapBtn(); return; }
+    listen();
+    // متصفحات غير الآيفون اللي بتوفّر requestPermission: نطلبها لوحدنا، ولو احتاجت لمسة بيظهر الزرار بعد ثانيتين
     if (needsTap() && !motionOk) {
-      var ib = el.querySelector('#bq-ios');
-      if (ib && !ib.firstChild) {
-        ib.innerHTML = '<button type="button" class="bq-btn" id="bq-start">🧭 فعّل البوصلة</button>';
-        ib.firstChild.onclick = start;
-      }
-    } else listen();
+      try { window.DeviceOrientationEvent.requestPermission().then(function (r) { if (r === 'granted') motionOk = true; }, function () {}); } catch (e) {}
+    }
   }
 
   function getGps() {
