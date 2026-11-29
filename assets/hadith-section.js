@@ -5,12 +5,46 @@
   'use strict';
 
   var FAV_KEY = 'bassam_hadith_favs_v1';
-  var state = { cat: 'all', tag: 'الكل', q: '', favOnly: false };
+  var state = { cat: 'all', tag: 'الكل', q: '', favOnly: false, limit: 40 };
   var mountEl = null;
   var cssDone = false;
 
   function D() {
     return window.BSM_HADITH || { tags: ['الكل'], categories: [], items: [] };
+  }
+
+  var loading = false, pending = [];
+
+  /* البيانات في ملف منفصل: ما تتحمّلش غير لما القسم يتفتح */
+  function ensureData(cb) {
+    if (window.BSM_HADITH) { cb(); return; }
+    if (loading) { pending.push(cb); return; }
+    loading = true;
+    pending = [cb];
+    var sc = document.createElement('script');
+    sc.src = '/assets/hadith-data.js';
+    sc.onload = function () {
+      loading = false;
+      var ps = pending; pending = [];
+      for (var i = 0; i < ps.length; i++) { try { ps[i](); } catch (e) {} }
+    };
+    sc.onerror = function () {
+      loading = false;
+      if (mountEl) mountEl.innerHTML = '<div class="bassam-card p-5"><div class="text-[13px]" style="color:var(--text-soft)">تعذّر تحميل النصوص. اتأكد من الاتصال وجرّب تاني.</div></div>';
+    };
+    document.head.appendChild(sc);
+  }
+
+  function chipsFor(cat) {
+    var all = D().tags || ['الكل'];
+    var present = {};
+    var items = D().items || [];
+    for (var i = 0; i < items.length; i++) {
+      if (cat !== 'all' && items[i].cat !== cat) continue;
+      var t = items[i].tags || [];
+      for (var j = 0; j < t.length; j++) present[t[j]] = 1;
+    }
+    return all.filter(function (t) { return t === 'الكل' || present[t]; });
   }
 
   function esc(s) {
@@ -212,17 +246,27 @@
       box.innerHTML = '<div class="bassam-card bhad-empty">مفيش نتائج هنا. جرّب كلمة تانية، أو دوس «الكل» في التصنيفات اللي فوق.</div>';
       return;
     }
+    var shown = list.slice(0, state.limit);
     var h = '';
-    for (var i = 0; i < list.length; i++) h += cardHtml(list[i]);
+    for (var i = 0; i < shown.length; i++) h += cardHtml(shown[i]);
+    if (list.length > shown.length) {
+      h += '<button type="button" class="counter-btn w-full py-3 text-[13px] cursor-pointer mb-3" data-act="more">عرض المزيد (' + (list.length - shown.length) + ')</button>';
+    }
     box.innerHTML = h;
   }
 
   function renderFrame() {
     if (!mountEl) return;
     ensureCss();
+    if (!window.BSM_HADITH) {
+      ensureData(function () { renderFrame(); });
+      mountEl.innerHTML = '<div class="bassam-card p-5"><div class="flex items-center gap-2.5 text-[18px] font-bold mb-2" style="color:var(--primary)"><div class="w-9 h-9 rounded-[10px] flex items-center justify-center text-[18px]" style="background:var(--accent-soft)">🤲</div><div>الأحاديث والأدعية النبوية</div></div><div class="text-[13px]" style="color:var(--text-soft)">جاري تحميل النصوص…</div></div>';
+      return;
+    }
     var d = D();
     var cats = d.categories || [];
-    var tags = d.tags || ['الكل'];
+    var tags = chipsFor(state.cat);
+    if (state.tag !== 'الكل' && tags.indexOf(state.tag) === -1) state.tag = 'الكل';
     var h = '';
 
     h += '<div class="bassam-card p-5 mb-4">';
@@ -265,18 +309,26 @@
     var it = null, items = D().items || [];
     for (var i = 0; i < items.length; i++) if (items[i].id === id) { it = items[i]; break; }
 
+    if (act === 'more') {
+      state.limit += 40;
+      renderList();
+      return;
+    }
     if (act === 'cat') {
       state.cat = btn.getAttribute('data-val') || 'all';
+      state.limit = 40;
       renderFrame();
       return;
     }
     if (act === 'tag') {
       state.tag = btn.getAttribute('data-val') || 'الكل';
+      state.limit = 40;
       renderFrame();
       return;
     }
     if (act === 'favonly') {
       state.favOnly = !state.favOnly;
+      state.limit = 40;
       renderFrame();
       return;
     }
@@ -304,6 +356,7 @@
   function onInput(e) {
     if (!e.target || e.target.id !== 'bhad-q') return;
     state.q = e.target.value || '';
+    state.limit = 40;
     renderList();
   }
 
