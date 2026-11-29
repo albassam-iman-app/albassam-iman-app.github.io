@@ -6,7 +6,7 @@
   var KAABA = { lat: 21.422487, lon: 39.826206 };
   var TOL = 5; // درجات: داخل النطاق ده يبقى أخضر
   var el = null, loc = null, qibla = null, heading = null, running = false, wasOk = false, tilt = null;
-  var target = null, cur = 0, raf = 0, src = '', okState = false;
+  var lastEv = 0, fx = null, fy = null, target = null, cur = 0, raf = 0, src = '', okState = false;
 
   function rad(d) { return d * Math.PI / 180; }
   function deg(r) { return r * 180 / Math.PI; }
@@ -35,11 +35,11 @@
 
   var CSS = '' +
     '#bq{direction:rtl;text-align:center}' +
-    '#bq .bq-dial{position:relative;width:min(84vw,330px);aspect-ratio:1;margin:8px auto 4px}' +
+    '#bq .bq-dial{contain:layout paint;position:relative;width:min(84vw,330px);aspect-ratio:1;margin:8px auto 4px}' +
     '#bq .bq-ring{position:absolute;inset:0;border-radius:50%;transition:box-shadow .25s,border-color .25s,background .25s;' +
     'background:radial-gradient(circle at 50% 38%,#fff8de 0%,#f3dfa0 55%,#d9b95c 100%);border:7px solid #c9a24a;box-shadow:0 4px 14px rgba(120,90,20,.28),inset 0 0 18px rgba(255,255,255,.55)}' +
     '#bq.bq-ok .bq-ring{background:radial-gradient(circle at 50% 38%,#eafff0 0%,#9be7b2 55%,#2fbf6a 100%);border-color:#22a35a;box-shadow:0 0 34px 10px rgba(46,200,110,.55),inset 0 0 22px rgba(255,255,255,.6)}' +
-    '#bq .bq-rot{position:absolute;inset:0;will-change:transform}' +
+    '#bq .bq-rot{position:absolute;inset:0;will-change:transform;backface-visibility:hidden}' +
     '#bq .bq-tick{position:absolute;left:50%;top:0;width:0;height:50%;transform-origin:50% 100%}' +
     '#bq .bq-tick i{position:absolute;left:-1px;top:6px;width:2px;height:9px;background:rgba(120,85,15,.55);border-radius:1px}' +
     '#bq .bq-tick.m i{height:15px;width:3px;left:-1.5px;background:rgba(120,85,15,.85)}' +
@@ -51,8 +51,8 @@
     '#bq.bq-ok .bq-pt{border-top-color:#16914a}' +
     '#bq .bq-hub{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(255,255,255,.55);color:#6b4d0e;font-weight:700}' +
     '#bq.bq-ok .bq-hub{color:#0d6b36}' +
-    '#bq .bq-hub b{font-size:26px;line-height:1}#bq .bq-hub small{font-size:11px;font-weight:500;margin-top:3px}' +
-    '#bq .bq-msg{font-weight:700;font-size:16px;min-height:24px;margin:10px 0 2px;color:#8a6410;transition:color .25s}' +
+    '#bq .bq-hub b{font-size:26px;line-height:30px;height:30px;display:block}#bq .bq-hub small{font-size:11px;line-height:14px;height:14px;display:block;font-weight:500;margin-top:3px;white-space:nowrap}' +
+    '#bq .bq-msg{font-weight:700;font-size:16px;height:26px;line-height:26px;overflow:hidden;white-space:nowrap;margin:10px 0 2px;color:#8a6410;transition:color .25s}' +
     '#bq.bq-ok .bq-msg{color:#12843f}' +
     '#bq .bq-btn{display:inline-block;margin:6px 4px 0;padding:10px 18px;border-radius:12px;border:1px solid #c9a24a;background:linear-gradient(#f7e7b0,#e3c36c);color:#5b410a;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}' +
     '#bq .bq-btn.alt{background:transparent;color:var(--text,#333);border-color:var(--border,#ccc);font-weight:500}' +
@@ -113,6 +113,8 @@
     facts.innerHTML = '<div>زاوية القبلة<br><b>' + Math.round(qibla) + '°</b> من الشمال</div><div>المسافة لمكة<br><b>' + Math.round(distKm(loc.lat, loc.lon)).toLocaleString('ar-EG') + ' كم</b></div>';
   }
 
+  function setT(node, t) { if (node && node.textContent !== t) node.textContent = t; }
+  var shownAd = null;
   function paintLive() {
     if (!el) return;
     var root = el.querySelector('#bq'); if (!root) return;
@@ -120,34 +122,34 @@
     if (!loc) return;
     if (heading == null || qibla == null) {
       root.classList.remove('bq-ok');
-      deg0.textContent = qibla == null ? '--' : Math.round(qibla) + '°';
-      sub.textContent = 'القبلة';
-      msg.textContent = running ? 'بدوّر على حساس الاتجاه...' : '';
+      setT(deg0, qibla == null ? '--' : Math.round(qibla) + '°');
+      setT(sub, 'القبلة');
+      setT(msg, running ? 'بدوّر على حساس الاتجاه...' : '');
       rot.style.transform = 'rotate(0deg)';
       return;
     }
-    var d = diff(qibla, heading), ad = Math.abs(d);
+    var d = diff(qibla, cur), ad = Math.abs(d);
     var ok = okState ? ad <= TOL + 3 : ad <= TOL;
     okState = ok;
-    root.classList.toggle('bq-ok', ok);
-    deg0.textContent = ok ? '✓' : Math.round(ad) + '°';
-    sub.textContent = ok ? 'القبلة' : (d > 0 ? 'لفّ يمين' : 'لفّ شمال');
-    msg.textContent = ok ? 'أنت في اتجاه القبلة ✅' : 'لسه مش في اتجاه القبلة';
-    if (ok && !wasOk) { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} }
+    if (root.classList.contains('bq-ok') !== ok) root.classList.toggle('bq-ok', ok);
+    // الرقم بيتحدّث بس لو اتغيّر درجتين أو أكتر، عشان ما يرتعشش
+    if (shownAd == null || Math.abs(ad - shownAd) >= 2 || ok) shownAd = ad;
+    setT(deg0, ok ? '✓' : Math.round(shownAd) + '°');
+    setT(sub, ok ? 'القبلة' : (d > 0 ? 'لفّ يمين' : 'لفّ شمال'));
+    setT(msg, ok ? 'أنت في اتجاه القبلة ✅' : 'لسه مش في اتجاه القبلة');
     wasOk = ok;
-    if (tilt != null && tilt > 35) msg.textContent += ' (فرد الموبايل أفقي أحسن)';
   }
-
   function tick() {
     raf = 0;
     if (!running || !el || target == null) return;
     var dd = diff(target, cur);
-    cur = cur + dd * 0.22;
+    cur = norm360(cur + dd * 0.16);
     var rot = el.querySelector('#bq-rot');
-    if (rot) rot.style.transform = 'rotate(' + (-cur).toFixed(2) + 'deg)';
+    if (rot) rot.style.transform = 'rotate(' + (-cur).toFixed(1) + 'deg)';
     paintLive();
-    if (Math.abs(dd) > 0.05) raf = requestAnimationFrame(tick);
+    if (Math.abs(dd) > 0.08) raf = requestAnimationFrame(tick);
   }
+  function norm360(a) { return a; }
 
   function onOrient(e) {
     var h = null;
@@ -166,8 +168,19 @@
     if (e.beta != null && e.gamma != null) tilt = Math.max(Math.abs(e.beta), Math.abs(e.gamma));
     if (src === 'abs' && e.type === 'deviceorientation' && window._bqAbsSeen) return; // خلي المطلق هو الأساس
     if (e.type === 'deviceorientationabsolute') window._bqAbsSeen = true;
-    if (target == null) { target = h; cur = h; }
-    else { var dd = diff(h, target); target = norm(target + dd * (Math.abs(dd) > 25 ? 0.6 : 0.3)); }
+    var now = Date.now();
+    if (now - lastEv < 30) return; // حد أقصى ~30 تحديث في الثانية
+    lastEv = now;
+    var hx = Math.cos(rad(h)), hy = Math.sin(rad(h));
+    if (fx == null) { fx = hx; fy = hy; target = h; cur = h; }
+    else {
+      var jump = Math.abs(diff(h, deg(Math.atan2(fy, fx))));
+      var a = jump > 30 ? 0.5 : jump > 8 ? 0.2 : 0.07; // تعويم قوي للرعشة الصغيرة، وسريع لما تلف بجد
+      fx += (hx - fx) * a; fy += (hy - fy) * a;
+    }
+    var f = norm(deg(Math.atan2(fy, fx)));
+    // منطقة ميتة: لو التغيير أقل من 1.5 درجة، الاتجاه ما يتحركش
+    if (Math.abs(diff(f, target)) >= 1.5) target = f;
     heading = target;
     if (!raf) raf = requestAnimationFrame(tick);
   }
@@ -187,7 +200,7 @@
     }, 3000);
   }
   function unlisten() {
-    running = false; heading = null; target = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    running = false; heading = null; target = null; fx = fy = null; shownAd = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
     window.removeEventListener('deviceorientationabsolute', onOrient, true);
     window.removeEventListener('deviceorientation', onOrient, true);
     var b = el && el.querySelector('#bq-start'); if (b) b.textContent = '▶ شغّل البوصلة';
