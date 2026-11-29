@@ -74,16 +74,15 @@
     }
     el.innerHTML = '<div id="bq" class="bassam-card p-5 mb-4">' +
       '<div class="text-[18px] font-bold mb-1" style="color:var(--primary)">🧭 اتجاه القبلة</div>' +
-      '<div class="text-[13px]" style="color:var(--text-soft)">لفّ الموبايل وهو مفرود أفقي. البوصلة هتنوّر أخضر لو اتجاه القبلة في مكانه الصح.</div>' +
+      '<div class="text-[13px]" style="color:var(--text-soft)">وجّه الموبايل أفقياً. ولما تلاقي النور أخضر يبقى اتجاه قبلتك صحيح.</div>' +
       '<div id="bq-gate"></div><div id="bq-main"><div class="bq-dial"><div class="bq-ring"></div>' +
       '<div class="bq-rot" id="bq-rot">' + ticks() + '<div class="bq-n">ش</div><div class="bq-k" id="bq-k"><span>🕋</span></div></div>' +
       '<div class="bq-pt"></div><div class="bq-hub"><b id="bq-deg">--</b><small id="bq-sub">القبلة</small></div></div>' +
       '<div class="bq-msg" id="bq-msg"></div>' +
-      '<div><button type="button" class="bq-btn" id="bq-start">▶ شغّل البوصلة</button>' +
+      '<div><span id="bq-ios"></span>' +
       '<button type="button" class="bq-btn alt" id="bq-gps">📍 حدّث موقعي</button></div>' +
       '<div class="bq-facts" id="bq-facts"></div>' +
       '<div class="bq-note">زاوية القبلة محسوبة بالرياضيات من موقعك لمكة، ودقيقة. أما بوصلة الموبايل نفسها فتقريبية: ابعد عن المعادن والمغناطيس، وحرّك الموبايل على شكل 8 مرة أو اتنين عشان يعاير. لو الزاوية المكتوبة ثابتة وصح، اعتمد عليها.</div></div></div>';
-    el.querySelector('#bq-start').onclick = start;
     el.querySelector('#bq-gps').onclick = useGps;
     paintStatic();
     paintLive();
@@ -111,6 +110,7 @@
     qibla = bearing(loc.lat, loc.lon);
     k.style.transform = 'rotate(' + qibla.toFixed(2) + 'deg)';
     facts.innerHTML = '<div>زاوية القبلة<br><b>' + Math.round(qibla) + '°</b> من الشمال</div><div>المسافة لمكة<br><b>' + Math.round(distKm(loc.lat, loc.lon)).toLocaleString('ar-EG') + ' كم</b></div>';
+    ensureSensor();
   }
 
   function setT(node, t) { if (node && node.textContent !== t) node.textContent = t; }
@@ -190,7 +190,7 @@
     running = true;
     window.addEventListener('deviceorientationabsolute', onOrient, true);
     window.addEventListener('deviceorientation', onOrient, true);
-    var b = el && el.querySelector('#bq-start'); if (b) b.textContent = '⏸ وقّف البوصلة';
+    var ib = el && el.querySelector('#bq-ios'); if (ib) ib.innerHTML = '';
     paintLive();
     setTimeout(function () {
       if (running && heading == null && el) {
@@ -203,18 +203,27 @@
     running = false; heading = null; target = null; fx = fy = null; shownAd = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
     window.removeEventListener('deviceorientationabsolute', onOrient, true);
     window.removeEventListener('deviceorientation', onOrient, true);
-    var b = el && el.querySelector('#bq-start'); if (b) b.textContent = '▶ شغّل البوصلة';
     paintLive();
   }
 
+  var motionOk = false;
+  function needsTap() { var D = window.DeviceOrientationEvent; return !!(D && typeof D.requestPermission === 'function'); }
   function start() {
-    if (running) { unlisten(); return; }
     var DOE = window.DeviceOrientationEvent;
-    if (DOE && typeof DOE.requestPermission === 'function') {
-      DOE.requestPermission().then(function (r) {
-        if (r === 'granted') listen();
-        else { var m = el && el.querySelector('#bq-msg'); if (m) m.textContent = 'محتاج تسمح للمتصفح بحساس الحركة والاتجاه عشان البوصلة تشتغل.'; }
-      }).catch(function () { var m = el && el.querySelector('#bq-msg'); if (m) m.textContent = 'تعذّر تشغيل البوصلة.'; });
+    DOE.requestPermission().then(function (r) {
+      if (r === 'granted') { motionOk = true; listen(); }
+      else { var m = el && el.querySelector('#bq-msg'); if (m) m.textContent = 'محتاج تسمح للمتصفح بحساس الحركة والاتجاه عشان البوصلة تشتغل.'; }
+    }).catch(function () { var m = el && el.querySelector('#bq-msg'); if (m) m.textContent = 'تعذّر تشغيل البوصلة.'; });
+  }
+  /* بتشتغل لوحدها أول ما الموقع يتسمح. الآيفون بس بيفرض لمسة لإذن الحركة */
+  function ensureSensor() {
+    if (!el || !loc || running) return;
+    if (needsTap() && !motionOk) {
+      var ib = el.querySelector('#bq-ios');
+      if (ib && !ib.firstChild) {
+        ib.innerHTML = '<button type="button" class="bq-btn" id="bq-start">🧭 فعّل البوصلة</button>';
+        ib.firstChild.onclick = start;
+      }
     } else listen();
   }
 
