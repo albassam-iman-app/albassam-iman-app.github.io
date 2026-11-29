@@ -74,7 +74,7 @@
     }
     el.innerHTML = '<div id="bq" class="bassam-card p-5 mb-4">' +
       '<div class="text-[18px] font-bold mb-1" style="color:var(--primary)">🧭 اتجاه القبلة</div>' +
-      '<div class="text-[13px]" style="color:var(--text-soft)">لفّ الموبايل وهو مفرود أفقي. لما توش القبلة صح، البوصلة هتنوّر أخضر.</div>' +
+      '<div class="text-[13px]" style="color:var(--text-soft)">لفّ الموبايل وهو مفرود أفقي. البوصلة هتنوّر أخضر لو اتجاه القبلة في مكانه الصح.</div>' +
       '<div id="bq-gate"></div><div id="bq-main"><div class="bq-dial"><div class="bq-ring"></div>' +
       '<div class="bq-rot" id="bq-rot">' + ticks() + '<div class="bq-n">ش</div><div class="bq-k" id="bq-k"><span>🕋</span></div></div>' +
       '<div class="bq-pt"></div><div class="bq-hub"><b id="bq-deg">--</b><small id="bq-sub">القبلة</small></div></div>' +
