@@ -5,7 +5,17 @@
   'use strict';
 
   var FAV_KEY = 'bassam_hadith_favs_v1';
-  var state = { cat: 'all', tag: 'الكل', q: '', favOnly: false, limit: 40 };
+  var state = { cat: 'all', tag: 'الكل', q: '', favOnly: false, limit: 40, openSections: {} };
+
+  /* الأقسام الرئيسية للتصنيفات — كل تصنيف موجود لازم يظهر تحت قسم؛
+     أي تصنيف جديد مش مذكور هنا يظهر تلقائيًا في «تصنيفات أخرى» */
+  var SECTIONS = [
+    { title: 'أدعية العبادات والطاعات', icon: '🕌', tags: ['الصلاة', 'الصيام', 'الزكاة والصدقة', 'الحج والعمرة', 'الطهارة', 'الجمعة', 'النوافل وقيام الليل', 'القرآن', 'الصلاة على النبي ﷺ'] },
+    { title: 'أدعية تفريج الهم والحاجات', icon: '🌿', tags: ['الهم والكرب', 'العافية', 'الرزق', 'المغفرة', 'الهداية', 'جوامع الدعاء', 'التوبة وسعة المغفرة', 'النجاح في الدراسة وقبل الامتحان', 'أدعية السفر واليوم اليومي'] },
+    { title: 'أدعية صلاح القلب والإيمان', icon: '💚', tags: ['محبة الله والقرب منه', 'الإخلاص وصلاح القلب', 'حسن الظن بالله والتوكل', 'الصبر والرضا', 'الشكر', 'الزهد', 'الآخرة', 'الرحمة', 'الذكر والدعاء'] },
+    { title: 'أدعية الأسرة والعلاقات', icon: '🤝', tags: ['الوالدين والذرية', 'الأهل والزوج', 'الجار', 'حقوق المسلم'] },
+    { title: 'أدعية الأخلاق وطلب العلم', icon: '📚', tags: ['حسن الخلق', 'طلب العلم', 'تحذير من الكبائر'] }
+  ];
   var mountEl = null;
   var cssDone = false;
 
@@ -187,6 +197,16 @@
       '#sec-hadith .bhad-tab{flex:0 0 auto;padding:7px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);color:var(--text-soft);font-size:12.5px;font-family:inherit;white-space:nowrap;cursor:pointer;transition:all .2s}',
       '#sec-hadith .bhad-tab.on{background:var(--primary);color:#fff;border-color:var(--primary)}',
       '#sec-hadith .bhad-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}',
+      '#sec-hadith .bhad-sect{border:1px solid var(--border);border-radius:12px;background:var(--card);margin-bottom:8px;overflow:hidden}',
+      '#sec-hadith .bhad-sect-head{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;background:var(--bg-soft);border:0;font-family:inherit;font-size:13px;font-weight:700;color:var(--primary);cursor:pointer;text-align:right}',
+      '#sec-hadith .bhad-sect-ic{width:28px;height:28px;border-radius:8px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 auto}',
+      '#sec-hadith .bhad-sect-title{flex:1}',
+      '#sec-hadith .bhad-sect-n{font-size:11px;font-weight:400;color:var(--text-soft);background:var(--card);border:1px solid var(--border);border-radius:999px;padding:2px 8px}',
+      '#sec-hadith .bhad-sect-chev{font-size:11px;color:var(--text-soft);transition:transform .2s}',
+      '#sec-hadith .bhad-sect.open .bhad-sect-chev{transform:rotate(180deg)}',
+      '#sec-hadith .bhad-sect-body{display:none;padding:10px 12px 4px}',
+      '#sec-hadith .bhad-sect.open .bhad-sect-body{display:block}',
+      '#sec-hadith .bhad-sect-body .bhad-chips{margin-bottom:6px}',
       '#sec-hadith .bhad-chip{padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--bg-soft);color:var(--text-soft);font-size:11.5px;font-family:inherit;cursor:pointer;transition:all .2s}',
       '#sec-hadith .bhad-chip.on{background:var(--accent);color:#3d2f0d;border-color:var(--accent);font-weight:600}',
       '#sec-hadith .bhad-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}',
@@ -285,17 +305,58 @@
     h += '</div>';
 
     h += '<div class="bhad-chips">';
-    for (var j = 0; j < tags.length; j++) {
-      h += '<button type="button" class="bhad-chip' + (state.tag === tags[j] ? ' on' : '') + '" data-act="tag" data-val="' + esc(tags[j]) + '">' + esc(tags[j]) + '</button>';
-    }
+    h += '<button type="button" class="bhad-chip' + (state.tag === 'الكل' ? ' on' : '') + '" data-act="tag" data-val="الكل">الكل</button>';
     h += '</div>';
+
+    /* التصنيفات داخل أقسام قابلة للفتح والإغلاق */
+    var covered = {};
+    for (var si = 0; si < SECTIONS.length; si++) {
+      var sect = SECTIONS[si];
+      var stags = [];
+      for (var sj = 0; sj < sect.tags.length; sj++) {
+        if (tags.indexOf(sect.tags[sj]) !== -1) { stags.push(sect.tags[sj]); covered[sect.tags[sj]] = 1; }
+      }
+      if (!stags.length) continue;
+      var open = state.openSections[si];
+      if (open == null) {
+        open = (state.tag !== 'الكل' && stags.indexOf(state.tag) !== -1) || si === 0;
+        state.openSections[si] = open;
+      }
+      h += '<div class="bhad-sect' + (open ? ' open' : '') + '">';
+      h += '<button type="button" class="bhad-sect-head" data-act="sect" data-val="' + si + '">';
+      h += '<span class="bhad-sect-ic">' + sect.icon + '</span>';
+      h += '<span class="bhad-sect-title">' + esc(sect.title) + '</span>';
+      h += '<span class="bhad-sect-n">' + stags.length + ' تصنيفات</span>';
+      h += '<span class="bhad-sect-chev">▾</span></button>';
+      h += '<div class="bhad-sect-body"><div class="bhad-chips">';
+      for (var sk = 0; sk < stags.length; sk++) {
+        h += '<button type="button" class="bhad-chip' + (state.tag === stags[sk] ? ' on' : '') + '" data-act="tag" data-val="' + esc(stags[sk]) + '">' + esc(stags[sk]) + '</button>';
+      }
+      h += '</div></div></div>';
+    }
+    var extras = [];
+    for (var tj = 0; tj < tags.length; tj++) {
+      if (tags[tj] !== 'الكل' && !covered[tags[tj]]) extras.push(tags[tj]);
+    }
+    if (extras.length) {
+      var exOpen = state.openSections['x'];
+      if (exOpen == null) { exOpen = extras.indexOf(state.tag) !== -1; state.openSections['x'] = exOpen; }
+      h += '<div class="bhad-sect' + (exOpen ? ' open' : '') + '">';
+      h += '<button type="button" class="bhad-sect-head" data-act="sect" data-val="x">';
+      h += '<span class="bhad-sect-ic">🗂️</span><span class="bhad-sect-title">تصنيفات أخرى</span>';
+      h += '<span class="bhad-sect-n">' + extras.length + ' تصنيفات</span><span class="bhad-sect-chev">▾</span></button>';
+      h += '<div class="bhad-sect-body"><div class="bhad-chips">';
+      for (var ek = 0; ek < extras.length; ek++) {
+        h += '<button type="button" class="bhad-chip' + (state.tag === extras[ek] ? ' on' : '') + '" data-act="tag" data-val="' + esc(extras[ek]) + '">' + esc(extras[ek]) + '</button>';
+      }
+      h += '</div></div></div>';
+    }
 
     h += '<div class="bhad-bar"><div id="bhad-count" class="bhad-count"></div>';
     h += '<button type="button" class="bhad-favbtn' + (state.favOnly ? ' on' : '') + '" data-act="favonly">★ المفضلة</button></div>';
 
     h += '<div id="bhad-list"></div>';
 
-    h += '<div class="note-box p-3.5 text-[12px] mt-4 leading-relaxed">✅ كل نص هنا اتأكدنا من لفظه وتخريجه على dorar.net، والمصادر والأرقام مذكورة مع كل نص. النصوص اللي مش اتأكد توثيقها استُبعدت.</div>';
 
     mountEl.innerHTML = h;
     renderList();
@@ -323,6 +384,12 @@
     if (act === 'tag') {
       state.tag = btn.getAttribute('data-val') || 'الكل';
       state.limit = 40;
+      renderFrame();
+      return;
+    }
+    if (act === 'sect') {
+      var skey = btn.getAttribute('data-val');
+      state.openSections[skey] = !state.openSections[skey];
       renderFrame();
       return;
     }
