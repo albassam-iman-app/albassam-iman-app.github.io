@@ -1,0 +1,230 @@
+/* قسم «الإذاعة» — ملف مستقل. بيرسم نفسه جوه عنصر section يبعته التطبيق (window.BsmRadioRef).
+   محطة واحدة: إذاعة القرآن الكريم من القاهرة. مفيش أي تعديل على باقي التطبيق.
+   البث الأساسي: لينك البث الرسمي بتاع الهيئة (HLS). الاحتياطي: لينك RadioJar (mp3). */
+(function () {
+  'use strict';
+
+  // الترتيب مهم: الأول الأساسي، ولو وقف بنجرّب اللي بعده لوحده
+  var SOURCES = [
+    { url: 'https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8', hls: true },
+    { url: 'https://stream.radiojar.com/8s5u5tpdtwzuv', hls: false }
+  ];
+  var NAME = 'إذاعة القرآن الكريم';
+  var SUB = 'بث مباشر من القاهرة';
+  var LOAD_TIMEOUT = 20000;
+
+  var el = null;              // عنصر القسم اللي التطبيق بيبعته
+  var media = null;           // مشغل واحد بيفضل شغال حتى لو اتنقلت لقسم تاني
+  var hls = null;             // مشغل hls.js للينك الرسمي (لو المتصفح مش بيدعمه لوحده)
+  var si = 0;                 // رقم اللينك اللي بنحاول نشغله دلوقتي
+  var state = 'idle';         // idle | loading | playing | error
+  var watch = 0;
+  var attempt = 0;            // رقم المحاولة الحالية (عشان ما نتنقلش للينك اللي بعده مرتين)
+  var failed = -1;            // آخر محاولة فشلت
+
+  var CSS = '' +
+    '#sec-radio{overflow-x:clip;max-width:100%}' +
+    '#rd{direction:rtl;text-align:center;overflow:hidden;box-sizing:border-box}' +
+    '#rd .rd-head{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:18px;color:var(--primary)}' +
+    '#rd .rd-sub{font-size:13px;color:var(--text-soft);margin-top:5px}' +
+    '#rd .rd-stage{display:flex;flex-direction:column;align-items:center;margin:20px 0 4px}' +
+    '#rd .rd-play{width:88px;height:88px;border-radius:50%;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' +
+    'background:var(--primary);color:#fff;box-shadow:0 6px 18px rgba(13,92,74,.28);transition:transform .15s,background .2s;' +
+    'font-family:inherit;padding:0;outline:none}' +
+    '#rd .rd-play:active{transform:scale(.94)}' +
+    '#rd .rd-play svg{display:block;width:34px;height:34px;fill:currentColor}' +
+    '#rd .rd-play.rd-loading{background:var(--primary-soft)}' +
+    '#rd .rd-spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.45);border-top-color:#fff;animation:rdspin .9s linear infinite}' +
+    '@keyframes rdspin{to{transform:rotate(360deg)}}' +
+    '#rd .rd-status{font-size:13px;color:var(--text-soft);min-height:20px;line-height:20px;margin-top:14px}' +
+    '#rd .rd-status.rd-err{color:#b3261e;font-weight:600}' +
+    '#rd .rd-live{display:none;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;color:var(--primary);margin-top:14px}' +
+    '#rd.rd-on .rd-live{display:flex}' +
+    '#rd.rd-on .rd-status{display:none}' +
+    '#rd .rd-dot{width:8px;height:8px;border-radius:50%;background:#e0342a;animation:rdpulse 1.4s ease-in-out infinite}' +
+    '@keyframes rdpulse{0%,100%{opacity:1}50%{opacity:.25}}' +
+    '[data-theme=dark] #rd .rd-play{box-shadow:0 6px 18px rgba(0,0,0,.45)}';
+
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  var ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function frame() {
+    if (!el) return;
+    if (!document.getElementById('rd-css')) {
+      var st = document.createElement('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st);
+    }
+    el.innerHTML = '<div id="rd" class="bassam-card p-5 mb-4">' +
+      '<div class="rd-head">📻 ' + esc(NAME) + '</div>' +
+      '<div class="rd-sub">' + esc(SUB) + '</div>' +
+      '<div class="rd-stage"><button type="button" class="rd-play" id="rd-btn" aria-label="تشغيل"></button></div>' +
+      '<div class="rd-status" id="rd-status"></div>' +
+      '<div class="rd-live"><span class="rd-dot"></span>مباشر</div>' +
+      '</div>';
+    var b = el.querySelector('#rd-btn');
+    if (b) b.onclick = toggle;
+  }
+
+  function render() {
+    if (!el) return;
+    var root = el.querySelector('#rd'), b = el.querySelector('#rd-btn'), s = el.querySelector('#rd-status');
+    if (!root || !b || !s) return;
+    root.classList.toggle('rd-on', state === 'playing');
+    b.classList.toggle('rd-loading', state === 'loading');
+    if (state === 'loading') {
+      b.innerHTML = '<span class="rd-spin"></span>';
+      b.setAttribute('aria-label', 'بيحمّل');
+    } else if (state === 'playing') {
+      b.innerHTML = ICON_PAUSE;
+      b.setAttribute('aria-label', 'إيقاف');
+    } else {
+      b.innerHTML = ICON_PLAY;
+      b.setAttribute('aria-label', 'تشغيل');
+    }
+    s.classList.toggle('rd-err', state === 'error');
+    s.textContent = state === 'loading' ? 'بيحمّل البث...' : state === 'error' ? 'البث مش متاح دلوقتي' : '';
+    try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = state === 'playing' ? 'playing' : 'paused'; } catch (e) {}
+  }
+
+  function setState(n) {
+    state = n;
+    render();
+  }
+
+  function clearWatch() { if (watch) { clearTimeout(watch); watch = 0; } }
+
+  function armWatch() {
+    clearWatch();
+    watch = setTimeout(function () { if (state === 'loading') fail(); }, LOAD_TIMEOUT);
+  }
+
+  function destroyHls() {
+    if (!hls) return;
+    var h = hls; hls = null;
+    try { h.destroy(); } catch (e) {}
+  }
+
+  function ensureMedia() {
+    if (media) return media;
+    var m = document.createElement('video');
+    m.setAttribute('playsinline', '');
+    m.setAttribute('webkit-playsinline', '');
+    m.setAttribute('aria-hidden', 'true');
+    m.preload = 'none';
+    m.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    m.addEventListener('playing', function () { clearWatch(); setState('playing'); });
+    m.addEventListener('pause', function () { if (state === 'playing') setState('idle'); });
+    m.addEventListener('error', function () { fail(); });
+    try { document.body.appendChild(m); } catch (e) {}
+    media = m;
+    return m;
+  }
+
+  function nativeHls(m) {
+    try { return !!m.canPlayType('application/vnd.apple.mpegurl'); } catch (e) { return false; }
+  }
+
+  // بنجرّب اللينك اللي رقمه i، ولو فشل بنروح للي بعده
+  function startSource(i) {
+    si = i;
+    var my = ++attempt;
+    if (i >= SOURCES.length) { destroyHls(); setState('error'); return; }
+    var s = SOURCES[i];
+    var m = ensureMedia();
+    destroyHls();
+    setState('loading');
+    try { m.pause(); } catch (e) {}
+    try { m.removeAttribute('src'); m.load(); } catch (e) {}
+    var started = false;
+    if (s.hls) {
+      if (nativeHls(m)) {
+        m.src = s.url;
+        started = true;
+      } else if (window.Hls && window.Hls.isSupported && window.Hls.isSupported()) {
+        var H = window.Hls;
+        var h = new H({ enableWorker: true });
+        hls = h;
+        h.on(H.Events.ERROR, function (ev, d) {
+          if (h !== hls) return;          // مشغل قديم اتقفل
+          if (d && d.fatal) fail();
+        });
+        h.loadSource(s.url);
+        h.attachMedia(m);
+        started = true;
+      }
+    } else {
+      m.src = s.url;
+      started = true;
+    }
+    if (!started) { startSource(i + 1); return; }
+    try {
+      var p = m.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { if (my === attempt) fail(); });
+    } catch (e) { fail(); return; }
+    armWatch();
+  }
+
+  // اللينك الحالي فشل: نروح للاحتياطي، ولو مفيش يبقى رسالة
+  function fail() {
+    if (failed === attempt) return;
+    failed = attempt;
+    clearWatch();
+    startSource(si + 1);
+  }
+
+  function meta() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      if (window.MediaMetadata) {
+        navigator.mediaSession.metadata = new window.MediaMetadata({
+          title: NAME,
+          artist: 'البسّام',
+          album: SUB,
+          artwork: [
+            { src: location.origin + '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+            { src: location.origin + '/pwa-512x512.png', sizes: '512x512', type: 'image/png' }
+          ]
+        });
+      }
+      navigator.mediaSession.setActionHandler('play', play);
+      navigator.mediaSession.setActionHandler('pause', pause);
+      navigator.mediaSession.setActionHandler('stop', pause);
+    } catch (e) {}
+  }
+
+  function play() {
+    var m = ensureMedia();
+    meta();
+    if (state === 'error') { startSource(0); return; }
+    if (si < SOURCES.length && (hls || m.src)) {
+      // نفس اللينك اللي كان شغال: نكمل عليه
+      var my = attempt;
+      setState('loading');
+      try {
+        var p = m.play();
+        if (p && typeof p.catch === 'function') p.catch(function () { if (my === attempt) fail(); });
+      } catch (e) { fail(); return; }
+      armWatch();
+      return;
+    }
+    startSource(si);
+  }
+
+  function pause() {
+    clearWatch();
+    if (media) { try { media.pause(); } catch (e) {} }
+    setState('idle');
+  }
+
+  function toggle() {
+    if (state === 'playing' || state === 'loading') pause(); else play();
+  }
+
+  window.BsmRadioRef = function (node) {
+    if (!node) { el = null; return; }   // الصوت بيكمل شغال لو اتنقلت لقسم تاني
+    el = node;
+    frame();
+    render();
+  };
+})();
