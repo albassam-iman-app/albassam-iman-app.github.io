@@ -1,16 +1,26 @@
 /* قسم «الإذاعة» — ملف مستقل. بيرسم نفسه جوه عنصر section يبعته التطبيق (window.BsmRadioRef).
-   محطة واحدة: إذاعة القرآن الكريم من القاهرة. مفيش أي تعديل على باقي التطبيق. */
+   محطة واحدة: إذاعة القرآن الكريم من القاهرة. مفيش أي تعديل على باقي التطبيق.
+   البث الأساسي: لينك البث الرسمي بتاع الهيئة (HLS). الاحتياطي: لينك RadioJar (mp3). */
 (function () {
   'use strict';
 
-  var STREAM = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
+  // الترتيب مهم: الأول الأساسي، ولو وقف بنجرّب اللي بعده لوحده
+  var SOURCES = [
+    { url: 'https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8', hls: true },
+    { url: 'https://stream.radiojar.com/8s5u5tpdtwzuv', hls: false }
+  ];
   var NAME = 'إذاعة القرآن الكريم';
   var SUB = 'بث مباشر من القاهرة';
+  var LOAD_TIMEOUT = 20000;
 
   var el = null;              // عنصر القسم اللي التطبيق بيبعته
-  var audio = null;           // مشغل واحد بيفضل شغال حتى لو اتنقلت لقسم تاني
+  var media = null;           // مشغل واحد بيفضل شغال حتى لو اتنقلت لقسم تاني
+  var hls = null;             // مشغل hls.js للينك الرسمي (لو المتصفح مش بيدعمه لوحده)
+  var si = 0;                 // رقم اللينك اللي بنحاول نشغله دلوقتي
   var state = 'idle';         // idle | loading | playing | error
   var watch = 0;
+  var attempt = 0;            // رقم المحاولة الحالية (عشان ما نتنقلش للينك اللي بعده مرتين)
+  var failed = -1;            // آخر محاولة فشلت
 
   var CSS = '' +
     '#sec-radio{overflow-x:clip;max-width:100%}' +
@@ -84,15 +94,83 @@
 
   function clearWatch() { if (watch) { clearTimeout(watch); watch = 0; } }
 
-  function ensureAudio() {
-    if (audio) return audio;
-    var a = new Audio();
-    a.preload = 'none';
-    a.addEventListener('playing', function () { clearWatch(); setState('playing'); });
-    a.addEventListener('pause', function () { if (state !== 'error') setState('idle'); });
-    a.addEventListener('error', function () { clearWatch(); setState('error'); });
-    audio = a;
-    return a;
+  function armWatch() {
+    clearWatch();
+    watch = setTimeout(function () { if (state === 'loading') fail(); }, LOAD_TIMEOUT);
+  }
+
+  function destroyHls() {
+    if (!hls) return;
+    var h = hls; hls = null;
+    try { h.destroy(); } catch (e) {}
+  }
+
+  function ensureMedia() {
+    if (media) return media;
+    var m = document.createElement('video');
+    m.setAttribute('playsinline', '');
+    m.setAttribute('webkit-playsinline', '');
+    m.setAttribute('aria-hidden', 'true');
+    m.preload = 'none';
+    m.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    m.addEventListener('playing', function () { clearWatch(); setState('playing'); });
+    m.addEventListener('pause', function () { if (state === 'playing') setState('idle'); });
+    m.addEventListener('error', function () { fail(); });
+    try { document.body.appendChild(m); } catch (e) {}
+    media = m;
+    return m;
+  }
+
+  function nativeHls(m) {
+    try { return !!m.canPlayType('application/vnd.apple.mpegurl'); } catch (e) { return false; }
+  }
+
+  // بنجرّب اللينك اللي رقمه i، ولو فشل بنروح للي بعده
+  function startSource(i) {
+    si = i;
+    var my = ++attempt;
+    if (i >= SOURCES.length) { destroyHls(); setState('error'); return; }
+    var s = SOURCES[i];
+    var m = ensureMedia();
+    destroyHls();
+    setState('loading');
+    try { m.pause(); } catch (e) {}
+    try { m.removeAttribute('src'); m.load(); } catch (e) {}
+    var started = false;
+    if (s.hls) {
+      if (nativeHls(m)) {
+        m.src = s.url;
+        started = true;
+      } else if (window.Hls && window.Hls.isSupported && window.Hls.isSupported()) {
+        var H = window.Hls;
+        var h = new H({ enableWorker: true });
+        hls = h;
+        h.on(H.Events.ERROR, function (ev, d) {
+          if (h !== hls) return;          // مشغل قديم اتقفل
+          if (d && d.fatal) fail();
+        });
+        h.loadSource(s.url);
+        h.attachMedia(m);
+        started = true;
+      }
+    } else {
+      m.src = s.url;
+      started = true;
+    }
+    if (!started) { startSource(i + 1); return; }
+    try {
+      var p = m.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { if (my === attempt) fail(); });
+    } catch (e) { fail(); return; }
+    armWatch();
+  }
+
+  // اللينك الحالي فشل: نروح للاحتياطي، ولو مفيش يبقى رسالة
+  function fail() {
+    if (failed === attempt) return;
+    failed = attempt;
+    clearWatch();
+    startSource(si + 1);
   }
 
   function meta() {
@@ -116,21 +194,26 @@
   }
 
   function play() {
-    var a = ensureAudio();
-    setState('loading');
+    var m = ensureMedia();
     meta();
-    try {
-      if (!a.src) a.src = STREAM;
-      var p = a.play();
-      if (p && typeof p.catch === 'function') p.catch(function () { clearWatch(); setState('error'); });
-    } catch (e) { setState('error'); }
-    clearWatch();
-    watch = setTimeout(function () { if (state === 'loading') setState('error'); }, 25000);
+    if (state === 'error') { startSource(0); return; }
+    if (si < SOURCES.length && (hls || m.src)) {
+      // نفس اللينك اللي كان شغال: نكمل عليه
+      var my = attempt;
+      setState('loading');
+      try {
+        var p = m.play();
+        if (p && typeof p.catch === 'function') p.catch(function () { if (my === attempt) fail(); });
+      } catch (e) { fail(); return; }
+      armWatch();
+      return;
+    }
+    startSource(si);
   }
 
   function pause() {
     clearWatch();
-    if (audio) { try { audio.pause(); } catch (e) {} }
+    if (media) { try { media.pause(); } catch (e) {} }
     setState('idle');
   }
 
