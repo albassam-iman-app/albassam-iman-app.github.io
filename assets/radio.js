@@ -1,13 +1,13 @@
 /* قسم «الإذاعة» — ملف مستقل. بيرسم نفسه جوه عنصر section يبعته التطبيق (window.BsmRadioRef).
    محطة واحدة: إذاعة القرآن الكريم من القاهرة. مفيش أي تعديل على باقي التطبيق.
-   البث الأساسي: لينك البث الرسمي بتاع الهيئة (HLS). الاحتياطي: لينك RadioJar (mp3). */
+   البث الأساسي: لينك RadioJar (mp3، استهلاك نت أقل). الاحتياطي: لينك البث الرسمي بتاع الهيئة (HLS). */
 (function () {
   'use strict';
 
   // الترتيب مهم: الأول الأساسي، ولو وقف بنجرّب اللي بعده لوحده
   var SOURCES = [
-    { url: 'https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8', hls: true },
-    { url: 'https://stream.radiojar.com/8s5u5tpdtwzuv', hls: false }
+    { url: 'https://stream.radiojar.com/8s5u5tpdtwzuv', hls: false },
+    { url: 'https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8', hls: true }
   ];
   var NAME = 'إذاعة القرآن الكريم';
   var SUB = 'بث مباشر من القاهرة';
