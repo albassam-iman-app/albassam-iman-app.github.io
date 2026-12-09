@@ -11,7 +11,7 @@
   ];
   var NAME = 'إذاعة القرآن الكريم';
   var SUB = 'بث مباشر من القاهرة';
-  var LOAD_TIMEOUT = 20000;
+  var LOAD_TIMEOUT = 45000;
 
   var el = null;              // عنصر القسم اللي التطبيق بيبعته
   var media = null;           // مشغل واحد بيفضل شغال حتى لو اتنقلت لقسم تاني
@@ -21,6 +21,10 @@
   var watch = 0;
   var attempt = 0;            // رقم المحاولة الحالية (عشان ما نتنقلش للينك اللي بعده مرتين)
   var failed = -1;            // آخر محاولة فشلت
+  var retries = 0;            // محاولات نفس اللينك قبل ما نروح للاحتياطي
+  var dry = 0;                // كام مرة لقينا الصوت واقف وهو المفروض شغال
+  var lastPos = 0;            // آخر مكان وصل له الصوت
+  var realPlay = false;       // المشغل نفسه بيرن، مش التطبيق شايل الصوت عنه
 
   var CSS = '' +
     '#sec-radio{overflow-x:clip;max-width:100%}' +
@@ -113,7 +117,7 @@
     m.setAttribute('aria-hidden', 'true');
     m.preload = 'none';
     m.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;';
-    m.addEventListener('playing', function () { clearWatch(); setState('playing'); });
+    m.addEventListener('playing', function () { clearWatch(); retries = 0; dry = 0; lastPos = media ? media.currentTime : 0; setState('playing'); });
     m.addEventListener('pause', function () { if (state === 'playing') setState('idle'); });
     m.addEventListener('error', function () { fail(); });
     try { document.body.appendChild(m); } catch (e) {}
@@ -165,13 +169,59 @@
     armWatch();
   }
 
-  // اللينك الحالي فشل: نروح للاحتياطي، ولو مفيش يبقى رسالة
+  // اللينك الحالي فشل: بنجرّب نفس اللينك تاني الأول (القطع غالباً لحظة)، وبعدها بنروح للاحتياطي
   function fail() {
     if (failed === attempt) return;
     failed = attempt;
     clearWatch();
-    startSource(si + 1);
+    if (retries < 2) {
+      retries++;
+      var again = si;
+      setTimeout(function () { startSource(again); }, 700);
+      return;
+    }
+    retries = 0;
+    var next = si + 1;
+    setTimeout(function () { startSource(next); }, 1500);
   }
+
+  // بندقق كل شوية: لو المفروض شغال والصوت مش بيتقدم، يبقى واقف فعلاً ونعيد توصيله
+  function checkDry() {
+    if (!media || state !== 'playing') { dry = 0; return; }
+    var t = media.currentTime;
+    if (t > 0) realPlay = true;
+    if (!realPlay) { dry = 0; return; }   // التطبيق شايل الصوت: مش إحنا اللي بنشغل
+    if (t > lastPos + 0.05) { lastPos = t; dry = 0; return; }
+    dry++;
+    if (dry >= 4) {
+      dry = 0;
+      lastPos = 0;
+      fail();
+    }
+  }
+
+  setInterval(checkDry, 3000);
+
+  // البث مش متاح؟ بنحاول لوحدنا من الأول، مش بنستنى المستخدم يدوس تاني
+  function autoRetry() {
+    if (state !== 'error') return;
+    retries = 0;
+    failed = -1;
+    startSource(0);
+  }
+
+  window.addEventListener('online', autoRetry);
+  setInterval(autoRetry, 15000);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (state === 'playing' && media && media.paused) {
+      try {
+        var p = media.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) {}
+    }
+  });
 
   function meta() {
     if (!('mediaSession' in navigator)) return;
