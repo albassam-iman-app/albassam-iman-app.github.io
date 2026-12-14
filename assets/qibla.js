@@ -4,10 +4,81 @@
   'use strict';
   var LOC_KEY = 'bassam_prayer_location_v3';
   var KAABA = { lat: 21.422487, lon: 39.826206 };
-  var TOL = 5; // درجات: داخل النطاق ده يبقى أخضر
+  var TOL = 3; // درجات: داخل النطاق ده يبقى أخضر
   var IS_IOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent||'');
-  var el = null, loc = null, qibla = null, heading = null, running = false, wasOk = false, tilt = null;
+  var el = null, loc = null, qibla = null, heading = null, running = false, wasOk = false, tilt = null, decl = 0, magT = null;
   var lastEv = 0, fx = null, fy = null, target = null, cur = 0, raf = 0, src = '', okState = false;
+
+  /* ===================== نموذج المجال المغناطيسي IGRF-14 =====================
+     معاملات 2025.0 (nT) + معدل التغير السنوي 2025–2030. المصدر: IAGA/IGRF-14.
+     الحساب بيتم مرة واحدة عند كل تغيير في الموقع أو اليوم، مش مع كل قراءة مستشعر. */
+  var IGRF = (function () {
+    var RAD = Math.PI / 180;
+    var RE = 6371.2, AA = 6378.137, BB = 6356.752;
+    var E2 = 1 - (BB * BB) / (AA * AA), NMAX = 13, SZ = 105, SVSZ = 45;
+    var G = [0,-29350,-1410.3,-2556.2,2950.9,1648.7,1360.9,-2404.2,1243.8,453.4,894.7,799.6,55.8,-281.1,12,-232.9,369,187.2,-138.7,-141.9,20.9,64.3,63.8,76.7,-115.7,-40.9,14.9,-60.8,79.6,-76.9,-8.8,59.3,15.8,2.5,-11.2,14.3,23.1,10.9,-17.5,2,-21.8,16.9,14.9,-16.8,1,4.7,8,3,-0.2,-2.5,-13.1,2.4,8.6,-8.7,-12.8,-1.3,-6.4,0.2,2,-1,-0.5,-0.9,1.5,0.9,-2.6,-3.9,3,-1.4,-2.5,2.4,-0.6,0,-0.6,-0.1,1.1,-1,-0.1,2.6,-2,-0.1,0.4,1.2,-1.2,0.6,0.5,0.5,-0.1,-0.5,-0.2,-1.2,-0.7,0.2,-0.9,0.6,0.7,-0.2,0.5,0.1,0.7,0,0.3,0.2,0.4,-0.5,-0.4], H = [0,0,4545.5,0,-3133.6,-814.2,0,-56.9,237.6,-549.6,0,278.6,-134,212,-375.4,0,45.3,220,-122.9,42.9,106.2,0,-18.4,16.8,48.9,-59.8,10.9,72.8,0,-48.9,-14.4,-1,23.5,-7.4,-25.1,-2.2,0,7.2,-12.6,11.5,-9.7,12.7,0.7,-5.2,3.9,0,-24.8,12.1,8.3,-3.4,-5.3,7.2,-0.6,0.8,9.8,0,3.3,0.1,2.5,5.4,-9,0.4,-4.2,-3.8,0.9,-9,0,0,2.8,-0.6,0.1,0.5,-0.3,-1.2,-1.7,-2.9,-1.8,-2.3,0,-1.2,0.6,1,-1.5,0,0.6,-0.2,0.8,0.1,-0.9,0.1,0.2,0,-0.9,0.7,1.2,-0.3,-1.3,-0.1,0.2,-0.2,0.5,0.6,-0.6,-0.3,-0.5], SG = [0,12.6,10,-11.2,-5.3,-8.3,-1.5,-4.4,0.4,-15.6,-1.7,-2.3,-5.8,5.4,-6.8,0.6,1.3,0,0.7,2.3,1,-0.2,-0.3,0.8,1.2,-0.8,0.4,0.9,-0.1,-0.1,-0.1,0.5,-0.1,-0.8,-0.8,0.9,-0.1,0.2,0,0.4,-0.1,0.3,0.1,0,0.3], SH = [0,0,-21.5,0,-27.3,-11.1,0,3.8,-0.2,-3.9,0,-1.3,4.1,1.6,-4.1,0,-0.5,2.1,0.5,1.7,1.9,0,0.3,-1.6,-0.4,0.8,0.7,0.9,0,0.6,0.5,-0.7,0,-0.9,0.5,-0.3,0,-0.3,0.4,-0.3,0.4,-0.5,-0.6,0.3,0.2];
+    var P = new Float64Array(SZ), DP = new Float64Array(SZ);
+    function idx(n, m) { return (n * (n + 1)) / 2 + m; }
+    function declination(lat, lon, year) {
+      var dt = year - 2025;
+      if (dt < 0) dt = 0; if (dt > 5) dt = 5;
+      var phi = lat * Math.PI / 180, lam = lon * Math.PI / 180;
+      var sp = Math.sin(phi);
+      var N = AA / Math.sqrt(1 - E2 * sp * sp);
+      var rho = N * Math.cos(phi), z = N * (1 - E2) * sp;
+      var r = Math.sqrt(rho * rho + z * z);
+      var th = Math.atan2(rho, z), st = Math.sin(th), ct = Math.cos(th);
+      if (!(st > 1e-6)) st = 1e-6;
+      var n, m, i, i1, i2, f, d, k;
+      P[0] = 1; DP[0] = 0;
+      for (n = 1; n <= NMAX; n++) {
+        for (m = 0; m <= n; m++) {
+          i = idx(n, m); i1 = idx(n - 1, m);
+          if (m === n) {
+            f = n === 1 ? 1 : Math.sqrt((2 * n - 1) / (2 * n));
+            i2 = idx(n - 1, n - 1);
+            P[i] = f * st * P[i2];
+            DP[i] = f * (st * DP[i2] + ct * P[i2]);
+          } else if (m === n - 1) {
+            f = Math.sqrt(2 * n - 1);
+            P[i] = f * ct * P[i1];
+            DP[i] = f * (ct * DP[i1] - st * P[i1]);
+          } else {
+            f = Math.sqrt((n - 1) * (n - 1) - m * m);
+            d = Math.sqrt(n * n - m * m);
+            i2 = idx(n - 2, m);
+            P[i] = ((2 * n - 1) * ct * P[i1] - f * P[i2]) / d;
+            DP[i] = ((2 * n - 1) * (ct * DP[i1] - st * P[i1]) - f * DP[i2]) / d;
+          }
+        }
+      }
+      var X = 0, Y = 0, Z = 0, rr, cm, sm, gc, gs, gg, hh;
+      for (n = 1; n <= NMAX; n++) {
+        rr = Math.pow(RE / r, n + 2);
+        for (m = 0; m <= n; m++) {
+          k = idx(n, m);
+          gg = G[k] + dt * (k < SVSZ ? SG[k] : 0);
+          hh = H[k] + dt * (k < SVSZ ? SH[k] : 0);
+          cm = Math.cos(m * lam); sm = Math.sin(m * lam);
+          gc = gg * cm + hh * sm;
+          gs = gg * sm - hh * cm;
+          X += rr * gc * DP[k];
+          if (m) Y += rr * m * gs * P[k] / st;
+          Z -= rr * (n + 1) * gc * P[k];
+        }
+      }
+      var dphi = phi - (Math.PI / 2 - th);
+      var Xg = X * Math.cos(dphi) + Z * Math.sin(dphi);
+      return Math.atan2(Y, Xg) * 180 / Math.PI;
+    }
+    return { declination: declination };
+  })();
+  // الانحراف المغناطيسي الحالي للموقع (شرق موجب) — نموذج IGRF-14 محسوب على الجهاز
+  function declAt(lat, lon) {
+    var d = new Date();
+    var year = d.getFullYear() + (d.getMonth() + d.getDate() / 30.4) / 12;
+    try { return IGRF.declination(lat, lon, year); } catch (e) { return 0; }
+  }
 
   function rad(d) { return d * Math.PI / 180; }
   function deg(r) { return r * 180 / Math.PI; }
@@ -80,11 +151,9 @@
       '<div class="bq-rot" id="bq-rot">' + ticks() + '<div class="bq-n">ش</div><div class="bq-k" id="bq-k"><span>🕋</span></div></div>' +
       '<div class="bq-pt"></div><div class="bq-hub"><b id="bq-deg">--</b><small id="bq-sub">القبلة</small></div></div>' +
       '<div class="bq-msg" id="bq-msg"></div>' +
-      '<div><span id="bq-ios"></span>' +
-      '<button type="button" class="bq-btn alt" id="bq-gps">📍 حدّث موقعي</button></div>' +
+      '<div><span id="bq-ios"></span></div>' +
       '<div class="bq-facts" id="bq-facts"></div>' +
       '<div class="bq-note">زاوية القبلة محسوبة بالرياضيات من موقعك لمكة، ودقيقة. أما بوصلة الموبايل نفسها فتقريبية: ابعد عن المعادن والمغناطيس، وحرّك الموبايل على شكل 8 مرة أو اتنين عشان يعاير. لو الزاوية المكتوبة ثابتة وصح، اعتمد عليها.</div></div></div>';
-    el.querySelector('#bq-gps').onclick = useGps;
     paintStatic();
     paintLive();
     autoGps();
@@ -111,6 +180,7 @@
     gate.style.display = 'none'; main.style.display = '';
     var facts = el.querySelector('#bq-facts'), k = el.querySelector('#bq-k');
     qibla = bearing(loc.lat, loc.lon);
+    decl = declAt(loc.lat, loc.lon);
     k.style.transform = 'rotate(' + qibla.toFixed(2) + 'deg)';
     facts.innerHTML = '<div>زاوية القبلة<br><b>' + Math.round(qibla) + '°</b> من الشمال</div><div>المسافة لمكة<br><b>' + Math.round(distKm(loc.lat, loc.lon)).toLocaleString('ar-EG') + ' كم</b></div>';
     ensureSensor();
@@ -133,7 +203,7 @@
     }
     if (msg.style.cssText) msg.style.cssText = '';
     var d = diff(qibla, cur), ad = Math.abs(d);
-    var ok = okState ? ad <= TOL + 3 : ad <= TOL;
+    var ok = okState ? ad <= TOL + 1 : ad <= TOL;
     okState = ok;
     if (root.classList.contains('bq-ok') !== ok) root.classList.toggle('bq-ok', ok);
     // الرقم بيتحدّث بس لو اتغيّر درجتين أو أكتر، عشان ما يرتعشش
@@ -179,16 +249,20 @@
     if (now - lastEv < 30) return; // حد أقصى ~30 تحديث في الثانية
     lastEv = now;
     var hx = Math.cos(rad(h)), hy = Math.sin(rad(h));
-    if (fx == null) { fx = hx; fy = hy; target = h; cur = h; }
+    var first = fx == null;
+    if (first) { fx = hx; fy = hy; magT = h; }
     else {
       var jump = Math.abs(diff(h, deg(Math.atan2(fy, fx))));
       var a = jump > 30 ? 0.5 : jump > 8 ? 0.2 : 0.07; // تعويم قوي للرعشة الصغيرة، وسريع لما تلف بجد
       fx += (hx - fx) * a; fy += (hy - fy) * a;
     }
     var f = norm(deg(Math.atan2(fy, fx)));
-    // منطقة ميتة: لو التغيير أقل من 1.5 درجة، الاتجاه ما يتحركش
-    if (Math.abs(diff(f, target)) >= 1.5) target = f;
-    heading = target;
+    // منطقة ميتة: لو التغيير أقل من 1.5 درجة، الاتجاه ما يتحركش (المقارنة على القراءة المغناطيسية نفسها)
+    if (Math.abs(diff(f, magT)) >= 1.5) magT = f;
+    // اتجاه حقيقي = اتجاه البوصلة المغناطيسي + الانحراف المغناطيسي للموقع
+    heading = norm(magT + decl);
+    target = heading;
+    if (first) cur = heading;
     if (!raf) raf = requestAnimationFrame(tick);
   }
 
@@ -235,7 +309,7 @@
     }, 3500);
   }
   function unlisten() {
-    running = false; clearTimeout(T1); clearTimeout(T2); stopAOS(); heading = null; target = null; fx = fy = null; shownAd = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    running = false; clearTimeout(T1); clearTimeout(T2); stopAOS(); heading = null; target = null; magT = null; fx = fy = null; shownAd = null; wasOk = false; okState = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
     window.removeEventListener('deviceorientationabsolute', onOrient, true);
     window.removeEventListener('deviceorientation', onOrient, true);
     paintLive();
@@ -269,6 +343,7 @@
       loc = { lat: p.coords.latitude, lon: p.coords.longitude };
       gstate = 'ready';
       if (el) { paintStatic(); paintLive(); }
+      startWatch();
     }, function (err) {
       if (!el) return;
       if (!loc) { gstate = (err && err.code === 1) ? 'denied' : 'error'; paintStatic(); }
@@ -276,6 +351,27 @@
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
   function useGps() { getGps(); }
+  // مراقبة خفيفة للبطارية: بنقيس المسافة عن آخر موقع، ولو اتحرك أكتر من نص كيلو بنجيب موقع جديد
+  var watchId = null;
+  function kmBetween(a1, o1, a2, o2) {
+    var R = 6371, p1 = rad(a1), dp = rad(a2) - p1, dl = rad(o2 - o1);
+    var h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(rad(a2)) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+  function startWatch() {
+    if (watchId != null || !navigator.geolocation || document.hidden) return;
+    try {
+      watchId = navigator.geolocation.watchPosition(function (p) {
+        if (!loc || !p || !p.coords) return;
+        if (kmBetween(loc.lat, loc.lon, p.coords.latitude, p.coords.longitude) > 0.5) getGps();
+      }, function () {}, { enableHighAccuracy: false, timeout: 180000, maximumAge: 120000 });
+    } catch (e) { watchId = null; }
+  }
+  function stopWatch() {
+    if (watchId == null) return;
+    try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
+    watchId = null;
+  }
   var permSt = null;
   function applyPerm(state) {
     if (!el) return;
@@ -301,13 +397,13 @@
       } else paintStatic();
     } catch (e) {}
   }
-  function onVis() { if (!document.hidden) recheck(); }
+  function onVis() { if (document.hidden) stopWatch(); else { startWatch(); recheck(); } }
   document.addEventListener('visibilitychange', onVis);
   window.addEventListener('focus', recheck);
 
   window.BsmQiblaRef = function (node) {
-    if (!node) { unlisten(); el = null; if (permSt) { permSt.onchange = null; permSt = null; } return; }
+    if (!node) { unlisten(); stopWatch(); el = null; if (permSt) { permSt.onchange = null; permSt = null; } return; }
     el = node; frame();
   };
-  window.BsmQiblaMath = { bearing: bearing, distKm: distKm };
+  window.BsmQiblaMath = { bearing: bearing, distKm: distKm, declinationAt: declAt };
 })();
