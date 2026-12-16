@@ -60,6 +60,7 @@
 /* شبكة المجموعات */
 .a2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .a2-tile {
+  position: relative;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 14px 10px 12px; text-align: center;
   cursor: pointer; font-family: inherit; color: inherit; width: 100%;
@@ -75,6 +76,13 @@
 .a2-tile .s { font-size: 11px; color: var(--text-soft); margin-top: 3px; line-height: 1.45; }
 .a2-tile .p { font-size: 11px; font-weight: 700; color: var(--primary); margin-top: 7px; }
 .a2-tile.done .ic { background: var(--primary); }
+.a2-due {
+  position: absolute; top: 8px; inset-inline-start: 8px;
+  font-size: 10px; font-weight: 700; line-height: 1;
+  background: var(--primary); color: #fff;
+  border-radius: 999px; padding: 4px 8px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.12);
+}
 
 /* صفحة المجموعة */
 .a2-ghead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }

@@ -218,14 +218,13 @@
 
   function headerCard(title, sub, rightBtn) {
     return '<div class="a2-head"><div class="a2-head-ic">📿</div><div class="a2-head-t">' + esc(title) +
-      (PREVIEW ? '<span class="a2-badge">معاينة</span>' : '') +
       (sub ? '<div class="a2-head-sub">' + esc(sub) + '</div>' : '') + '</div>' + rightBtn + '</div>';
   }
 
   function renderGrid() {
     view = 'grid'; curGroup = null;
     var g = BY_ID[currentGroup()] || GROUPS[0];
-    var h = headerCard('الأذكار', 'أذكارك اليومية في مكان واحد', '<button class="counter-btn a2-mini" data-act="settings" aria-label="إعدادات التنبيهات">⚙️</button>');
+    var h = headerCard('الأذكار', 'أذكارك اليومية في مكان واحد', '');
 
     h += '<div class="a2-hero">' +
       '<svg class="a2-hero-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>' +
@@ -234,10 +233,12 @@
       '<div class="a2-hero-sub">' + ar(g.items.length) + ' ذكرًا • ' + esc(g.win) + '</div>' +
       '<button class="a2-hero-cta" data-open="' + g.id + '">ابدأ الأذكار ‹</button></div>';
 
+    var due = dueSet();
     h += '<div class="a2-grid">';
     GROUPS.forEach(function (grp) {
       var dn = doneCount(grp.id), tot = grp.items.length;
       h += '<button class="a2-tile' + (dn >= tot ? ' done' : '') + '" data-open="' + grp.id + '">' +
+        (due[grp.id] ? '<span class="a2-due">حان الآن</span>' : '') +
         '<div class="ic">' + grp.emoji + '</div>' +
         '<div class="t">' + esc(grp.title) + '</div>' +
         '<div class="s">' + esc(grp.sub) + '</div>' +
@@ -256,7 +257,7 @@
 
     var h = '<div class="a2-ghead"><button class="counter-btn a2-back" data-act="back" aria-label="رجوع">‹</button>' +
       '<div class="a2-gtitle">' + g.emoji + ' ' + esc(g.title) + '</div>' +
-      '<button class="counter-btn a2-back" data-act="settings" aria-label="إعدادات التنبيهات">⚙️</button></div>';
+      '<div style="width:38px"></div></div>';
     h += '<div class="a2-gmeta">' + (dn ? ar(dn) + ' من ' + ar(tot) + ' مكتمل' : 'لم تبدأ بعد') + ' • ' + esc(g.win) + '</div>';
     h += '<div class="a2-progress"><i style="width:' + Math.round(dn / tot * 100) + '%"></i></div>';
     if (dn >= tot) h += '<div class="a2-done-banner">تمّت ' + esc(g.title) + ' — تقبّل الله 🤍</div>';
@@ -280,49 +281,6 @@
     page.scrollTop = keep;
     lastScroll = keep; lastKey = 'group:' + gid;
     syncBtns();
-  }
-
-  function renderSettings() {
-    view = 'settings';
-    var P = prayer();
-    var h = '<div class="a2-ghead"><button class="counter-btn a2-back" data-act="back" aria-label="رجوع">‹</button>' +
-      '<div class="a2-gtitle">⏰ تنبيهات الأذكار</div><div style="width:38px"></div></div>';
-
-    h += '<div class="bassam-card" style="margin-bottom:12px">';
-    h += '<div class="a2-row"><div class="a2-row-main"><div class="a2-row-title">تنبيهات الأذكار</div><div class="a2-row-sub">مفتاح عام لكل المجموعات</div></div>' +
-      '<button class="bassam-toggle' + (S.on ? ' on' : '') + '" data-master="1" role="switch" aria-checked="' + (S.on ? 'true' : 'false') + '"></button></div>';
-    h += '<div class="a2-row"><div class="a2-row-main"><div class="a2-row-title">صوت التنبيه</div><div class="a2-row-sub">إيقافه يخلي التنبيه يظهر من غير صوت</div></div>' +
-      '<button class="bassam-toggle' + (S.sound ? ' on' : '') + '" data-sound="1" role="switch" aria-checked="' + (S.sound ? 'true' : 'false') + '"></button></div>';
-    h += '</div>';
-
-    h += '<div class="bassam-card" style="margin-bottom:12px">';
-    GROUPS.forEach(function (g) {
-      var r = S.rem[g.id], linked = ['morning', 'evening', 'wake'].indexOf(g.id) !== -1;
-      var eff = effectiveMin(g.id, P);
-      var timeVal = eff != null ? minToHHMM(eff) : '';
-      var sub = linked ? (P ? 'مرتبط بمواقيت الصلاة' : 'محتاج مواقيت الصلاة (افتح الرئيسية)') : 'موعد ثابت';
-      if (g.id === 'afterPrayer') sub = 'بعد كل صلاة بـ' + ar(r.off || 10) + ' دقايق';
-      if (['home', 'wudu', 'masjid', 'food'].indexOf(g.id) !== -1) sub = 'أذكار مواقف — شغّلها لو عايز تذكير بوقت';
-      var note = '';
-      if (['morning', 'evening', 'afterPrayer', 'sleep'].indexOf(g.id) !== -1) note = '<div class="a2-row-sub warn">مفعّل بالفعل في التطبيق — شغّل واحد بس</div>';
-      h += '<div class="a2-row"><div class="a2-row-main"><div class="a2-row-title">' + g.emoji + ' ' + esc(g.title) + '</div>' +
-        '<div class="a2-row-sub">' + esc(sub) + '</div>' + note + '</div>' +
-        (g.id === 'afterPrayer' ? '' : '<input class="a2-time" type="time" value="' + timeVal + '" data-time="' + g.id + '"' + (linked && !P ? ' disabled' : '') + '>') +
-        '<button class="bassam-toggle' + (r.on ? ' on' : '') + '" data-toggle="' + g.id + '" role="switch" aria-checked="' + (r.on ? 'true' : 'false') + '"></button></div>';
-    });
-    h += '</div>';
-
-    var cg = BY_ID[currentGroup()] || GROUPS[0], n = NOTIF[cg.id];
-    h += '<div class="a2-head" style="margin-bottom:10px"><div class="a2-head-ic">🔔</div><div class="a2-head-t" style="font-size:15px">شكل التنبيه</div></div>';
-    h += '<div class="a2-notif-demo"><div class="a2-notif-card">' +
-      '<div class="a2-notif-ic">📿</div>' +
-      '<div class="a2-notif-body"><div class="a2-notif-head"><span>البسّام</span><span>الآن</span></div>' +
-      '<div class="a2-notif-title">' + esc(n.t) + '</div>' +
-      '<div class="a2-notif-text">' + esc(n.b) + '</div>' +
-      '<div class="a2-notif-act">' + esc(n.a) + '</div></div></div></div>';
-    h += '<button class="a2-btn" data-act="test">جرّب التنبيه دلوقتي</button>';
-page.innerHTML = h;
-    page.scrollTop = keep2; lastScroll = keep2; lastKey = 'settings';
   }
 
   /* ---------- التوست ---------- */
@@ -366,24 +324,48 @@ page.innerHTML = h;
   }
 
   /* ---------- محرك المواعيد ---------- */
+  var BASE = ['morning', 'evening', 'afterPrayer', 'sleep'];
+  function baseMin(gid, P) {
+    if (gid === 'morning') { var l = linkedDefault('morning', P); return l != null ? l : 6 * 60; }
+    if (gid === 'evening') { var e = linkedDefault('evening', P); return e != null ? e : 16 * 60 + 30; }
+    if (gid === 'sleep') return 22 * 60;
+    return null;
+  }
   function targetsForToday() {
     var P = prayer(), out = [];
-    GROUPS.forEach(function (g) {
-      var r = S.rem[g.id];
-      if (!r || !r.on) return;
-      if (g.id === 'afterPrayer') {
+    BASE.forEach(function (gid) {
+      if (gid === 'afterPrayer') {
         if (!P) return;
-        PRAYERS.forEach(function (p) { if (P.t[p] != null) out.push({ gid: g.id, key: 'afterPrayer:' + p, min: P.t[p] + (r.off || 10) }); });
+        PRAYERS.forEach(function (p) { if (P.t[p] != null) out.push({ gid: gid, key: 'afterPrayer:' + p, min: P.t[p] + 10 }); });
         return;
       }
-      var m = effectiveMin(g.id, P);
-      if (m != null) out.push({ gid: g.id, key: g.id, min: m });
+      var m = baseMin(gid, P);
+      if (m != null) out.push({ gid: gid, key: gid, min: m });
     });
     return out;
   }
+  function dueSet() {
+    var P = prayer(), now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), out = {};
+    var fajr = P ? P.t.fajr : 4 * 60, asr = P ? P.t.asr : 15 * 60;
+    if (mins >= fajr && mins < 12 * 60) out.morning = 1;
+    if (mins >= asr && mins < 21 * 60) out.evening = 1;
+    if (mins >= 21 * 60 || mins < fajr) out.sleep = 1;
+    if (P) { PRAYERS.forEach(function (p) { var m = P.t[p]; if (m != null && mins >= m && mins < m + 30) out.afterPrayer = 1; }); }
+    return out;
+  }
+  function refreshDue() {
+    if (!page || view !== 'grid') return;
+    var due = dueSet();
+    var tiles = page.querySelectorAll('.a2-tile');
+    for (var i = 0; i < tiles.length; i++) {
+      var id = tiles[i].getAttribute('data-open'), has = tiles[i].querySelector('.a2-due');
+      if (due[id] && !has) tiles[i].appendChild(el('span', 'a2-due', 'حان الآن'));
+      else if (!due[id] && has && has.parentNode) has.parentNode.removeChild(has);
+    }
+  }
   function tick() {
     rollover();
-    if (S.on === false) return;
+    refreshDue();
     var now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
     var list = targetsForToday();
     for (var i = 0; i < list.length; i++) {
@@ -404,7 +386,6 @@ page.innerHTML = h;
     metrics();
     root.classList.add('a2-open');
     if (v === 'group' && gid) renderGroup(gid);
-    else if (v === 'settings') renderSettings();
     else renderGrid();
   }
   function openGroup(gid) { open('group', gid); }
@@ -412,23 +393,13 @@ page.innerHTML = h;
 
   function bind() {
     page.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-open],[data-act],[data-inc],[data-reset],[data-say],[data-quran],[data-toggle],[data-master],[data-sound]') : null;
+      var t = e.target.closest ? e.target.closest('[data-open],[data-act],[data-inc],[data-reset],[data-say],[data-quran]') : null;
       if (!t) return;
-      if (t.hasAttribute('data-master')) { S.on = !S.on; save(); renderSettings(); return; }
-      if (t.hasAttribute('data-sound')) { S.sound = !S.sound; save(); renderSettings(); return; }
       if (t.hasAttribute('data-open')) { openGroup(t.getAttribute('data-open')); return; }
       if (t.hasAttribute('data-quran')) { toast('🔇 الآيات الكريمة للقراءة فقط بدون صوت'); return; }
       if (t.hasAttribute('data-act')) {
         var a = t.getAttribute('data-act');
-        if (a === 'back') { if (view === 'group') renderGrid(); else if (view === 'settings') renderGrid(); else close(); }
-        if (a === 'settings') renderSettings();
-        if (a === 'test') {
-          var gid = curGroup || currentGroup();
-          askPerm().then(function (p) {
-            if (p !== 'granted') { toast('الإشعارات مقفولة — فعّلها من إعدادات التطبيق'); return; }
-            showNotif(gid).then(function (ok) { if (ok) toast('اتبعت التنبيه — اقفل التطبيق وشوفه'); });
-          });
-        }
+        if (a === 'back') { if (view === 'group') renderGrid(); else close(); }
         return;
       }
       if (t.hasAttribute('data-inc')) {
@@ -448,19 +419,6 @@ page.innerHTML = h;
         if (sg) playDhikr(sg.items[si].t);
         return;
       }
-      if (t.hasAttribute('data-toggle')) {
-        var tid = t.getAttribute('data-toggle'), r = S.rem[tid];
-        r.on = !r.on;
-        if (r.on) askPerm().then(function (p) {
-          if (p === 'denied') { r.on = false; save(); renderSettings(); toast('الإشعارات مقفولة من إعدادات المتصفح'); }
-          else { save(); renderSettings(); }
-        }); else { save(); renderSettings(); }
-        return;
-      }
-    });
-    page.addEventListener('change', function (e) {
-      var t = e.target;
-      if (t && t.hasAttribute && t.hasAttribute('data-time')) { S.rem[t.getAttribute('data-time')].time = t.value || null; save(); }
     });
   }
 
@@ -485,11 +443,9 @@ page.innerHTML = h;
     if (sec && !openNow) {
       mount();
       if (lastKey === 'grid') { open('grid'); return; }
-      if (lastKey === 'settings') { open('settings'); return; }
       if (lastKey.indexOf('group:') === 0) { openGroup(lastKey.slice(6)); return; }
       var tab = Q0.get('tab');
-      if (Q0.get('a2') === 'settings') open('settings');
-      else if (tab && BY_ID[tab]) openGroup(tab);
+      if (tab && BY_ID[tab]) openGroup(tab);
       else open('grid');
     } else if (!sec && openNow) {
       if (closeTimer) return;
