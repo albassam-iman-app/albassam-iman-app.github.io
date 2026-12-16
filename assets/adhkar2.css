@@ -1,0 +1,162 @@
+/* قسم الأذكار الجديد — مبني على نفس هوية التطبيق (نفس المتغيرات والخطوط والكروت) */
+#a2-root { display: none; }
+#a2-root.a2-open { display: block; }
+
+.a2-page {
+  position: fixed;
+  top: var(--a2-top, 0px);
+  right: 0; left: 0;
+  bottom: var(--a2-navh, 64px);
+  z-index: 4000;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Tajawal, system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 12px 14px 22px;
+  box-sizing: border-box;
+  animation: a2-fade .25s ease;
+}
+@keyframes a2-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* رأس القسم — نفس شكل كروت التطبيق */
+.a2-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px; margin-bottom: 12px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.a2-head-ic {
+  width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft);
+  display: flex; align-items: center; justify-content: center; font-size: 18px; flex: 0 0 auto;
+}
+.a2-head-t { font-size: 18px; font-weight: 700; color: var(--primary); flex: 1; line-height: 1.3; }
+.a2-head-sub { font-size: 11px; color: var(--text-soft); font-weight: 400; margin-top: 2px; }
+.a2-badge {
+  font-size: 10px; font-weight: 700; color: var(--accent);
+  border: 1px solid var(--border); border-radius: 8px; padding: 1px 6px; margin-inline-start: 6px;
+  vertical-align: middle;
+}
+
+/* كارت الوقت الحالي — بنفس تدرّج هيدر التطبيق */
+.a2-hero {
+  position: relative; overflow: hidden;
+  border-radius: var(--radius); padding: 16px 16px 14px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-soft) 100%);
+  color: #fff; box-shadow: var(--shadow); margin-bottom: 12px;
+}
+.a2-hero-moon { position: absolute; inset-inline-start: -16px; top: -20px; width: 132px; height: 132px; opacity: .12; }
+.a2-hero-kicker { font-size: 12px; color: var(--accent-soft); margin-bottom: 4px; }
+.a2-hero-title { font-size: 21px; font-weight: 700; line-height: 1.3; }
+.a2-hero-sub { font-size: 12px; opacity: .85; margin-top: 5px; }
+.a2-hero-cta {
+  margin-top: 12px; display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(232,217,168,.5); color: #fff;
+  font-family: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px;
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+
+/* شبكة المجموعات */
+.a2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.a2-tile {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 14px 10px 12px; text-align: center;
+  cursor: pointer; font-family: inherit; color: inherit; width: 100%;
+  transition: transform .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.a2-tile:active { transform: scale(.98); }
+.a2-tile .ic {
+  width: 40px; height: 40px; border-radius: 12px; margin: 0 auto 8px;
+  background: var(--bg-soft); display: flex; align-items: center; justify-content: center; font-size: 20px;
+}
+.a2-tile .t { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.a2-tile .s { font-size: 11px; color: var(--text-soft); margin-top: 3px; line-height: 1.45; }
+.a2-tile .p { font-size: 11px; font-weight: 700; color: var(--primary); margin-top: 7px; }
+.a2-tile.done .ic { background: var(--primary); }
+
+/* صفحة المجموعة */
+.a2-ghead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.a2-gtitle { flex: 1; font-size: 16px; font-weight: 700; color: var(--primary); }
+.a2-back {
+  width: 38px; height: 38px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; cursor: pointer;
+}
+.a2-progress { height: 8px; border-radius: 20px; background: var(--bg-soft); overflow: hidden; margin: 0 2px 12px; border: 1px solid var(--border); }
+.a2-progress > i { display: block; height: 100%; background: var(--primary); border-radius: 20px; transition: width .3s ease; }
+.a2-gmeta { font-size: 12px; color: var(--text-soft); margin: 0 2px 10px; }
+
+.a2-dh { padding: 16px; margin-bottom: 10px; }
+.a2-dh .dhikr-text { cursor: default; }
+.a2-dh.is-done { background: var(--bg-soft); opacity: .82; }
+.a2-src { font-size: 11px; color: var(--text-soft); margin-top: 10px; line-height: 1.5; }
+.a2-src b { color: var(--primary); font-weight: 600; }
+.a2-acts { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.a2-count {
+  flex: 1; height: 44px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  -webkit-tap-highlight-color: transparent;
+}
+.a2-count b { font-size: 20px; line-height: 1; }
+.a2-count span { font-size: 13px; font-weight: 600; opacity: .9; }
+.a2-mini { width: 44px; height: 44px; flex: 0 0 auto; font-size: 16px; cursor: pointer; padding: 0; }
+.a2-done-banner {
+  text-align: center; padding: 14px; border-radius: var(--radius); margin-bottom: 12px;
+  background: var(--accent-soft); color: var(--text); font-weight: 700; font-size: 14px;
+  border: 1px solid var(--border);
+}
+
+/* الإعدادات */
+.a2-row {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.a2-row:last-child { border-bottom: 0; }
+.a2-row-main { flex: 1; min-width: 0; }
+.a2-row-title { font-size: 14px; font-weight: 600; }
+.a2-row-sub { font-size: 11px; color: var(--text-soft); margin-top: 2px; line-height: 1.5; }
+.a2-row-sub.warn { color: var(--accent); }
+.a2-time {
+  font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--primary);
+  border: 1px solid var(--border); border-radius: 10px; padding: 6px 6px; background: var(--card);
+  width: 100px; text-align: center; direction: ltr;
+}
+.a2-note {
+  font-size: 11.5px; line-height: 1.75; color: var(--text-soft);
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 12px; margin-top: 12px;
+}
+.a2-btn {
+  display: block; width: 100%; margin-top: 12px; padding: 12px; border-radius: var(--radius-sm);
+  background: var(--primary); color: #fff; border: 0; font-family: inherit; font-size: 14px;
+  font-weight: 700; cursor: pointer;
+}
+
+/* محاكاة شكل التنبيه */
+.a2-notif-demo { margin-top: 10px; border-radius: var(--radius); padding: 12px; background: #10261f; }
+.a2-notif-card {
+  background: #f7faf8; border-radius: 16px; padding: 12px 13px; display: flex; gap: 11px;
+  align-items: flex-start; box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+.a2-notif-ic {
+  width: 34px; height: 34px; border-radius: 10px; background: var(--primary); color: #fff;
+  display: flex; align-items: center; justify-content: center; flex: 0 0 auto; font-size: 17px;
+}
+.a2-notif-body { flex: 1; min-width: 0; text-align: right; }
+.a2-notif-head { display: flex; justify-content: space-between; font-size: 10.5px; color: #6b7f77; }
+.a2-notif-title { font-size: 13px; font-weight: 700; color: #17352c; margin-top: 2px; }
+.a2-notif-text { font-size: 12px; color: #46564f; margin-top: 3px; line-height: 1.5; }
+.a2-notif-act {
+  margin-top: 9px; display: inline-block; font-size: 12px; font-weight: 700; color: #0d5c4a;
+  border: 1px solid #cfe3d8; border-radius: 9px; padding: 5px 11px; background: #fff;
+}
+
+.a2-toast {
+  position: fixed; bottom: calc(var(--a2-navh, 64px) + 14px); inset-inline: 16px;
+  background: #1f2937; color: #fff; font-size: 13px; font-weight: 600;
+  padding: 11px 16px; border-radius: 12px; z-index: 5000; text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; transform: translateY(8px);
+  transition: opacity .2s, transform .2s; pointer-events: none;
+}
+.a2-toast.show { opacity: 1; transform: none; }
