@@ -235,6 +235,7 @@
       if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); } else { renderGrid(); }
       return;
     }
+    if (view === 'cat') { HD = 0; renderGrid(); pushH({ bsm: 'h2', v: 'grid' }); return; }
     HD = 0; close();
   }
 
