@@ -215,13 +215,28 @@
     document.documentElement.style.setProperty('--h2-navh', Math.round(nav ? nav.getBoundingClientRect().height : 64) + 'px');
     document.documentElement.style.setProperty('--h2-top', Math.round(head ? head.getBoundingClientRect().height : 0) + 'px');
   }
+  var HD = 0;
+  function pushH(st) { try { history.pushState(st, ''); HD++; } catch (e) {} }
   function open(v, cat) {
     metrics();
     root.classList.add('h2-open');
-    if (v === 'cat') renderCat(cat);
-    else renderGrid();
+    if (v === 'cat') { renderCat(cat); pushH({ bsm: 'h2', v: 'cat', cat: cat }); }
+    else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
-  function close() { root.classList.remove('h2-open'); view = 'grid'; }
+  function close() {
+    root.classList.remove('h2-open'); view = 'grid';
+    if (HD > 0) { var d = HD; HD = 0; try { history.go(-d); } catch (e) {} }
+  }
+  function onPop(e) {
+    var s = e.state || {};
+    if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
+    if (s.bsm === 'h2') {
+      HD = (s.v === 'cat') ? 1 : 0;
+      if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); } else { renderGrid(); }
+      return;
+    }
+    HD = 0; close();
+  }
 
   function bind() {
     page.addEventListener('click', function (e) {
@@ -238,7 +253,7 @@
         return;
       }
       if (t.hasAttribute('data-cat')) { open('cat', t.getAttribute('data-cat')); return; }
-      if (t.hasAttribute('data-act')) { renderGrid(); return; }
+      if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
       if (t.hasAttribute('data-tag')) { curTag = t.getAttribute('data-tag'); limit = 15; renderList(); return; }
       if (t.hasAttribute('data-fav')) {
         toggleFav(t.getAttribute('data-fav'));
@@ -284,6 +299,7 @@
   }
 
   function boot() {
+    window.addEventListener('popstate', onPop);
     mount();
     sync();
     new MutationObserver(function () { sync(); }).observe(document.documentElement, { childList: true, subtree: true });
