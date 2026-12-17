@@ -254,6 +254,7 @@
     var g = BY_ID[gid]; if (!g) return renderGrid();
     view = 'group'; curGroup = gid;
     var c = countsOf(gid), dn = doneCount(gid), tot = g.items.length;
+    var core = BASE.indexOf(gid) !== -1;
 
     var h = '<div class="a2-ghead"><button class="counter-btn a2-back" data-act="back" aria-label="رجوع">‹</button>' +
       '<div class="a2-gtitle">' + g.emoji + ' ' + esc(g.title) + '</div>' +
@@ -265,14 +266,13 @@
     g.items.forEach(function (it, i) {
       var got = c[i] || 0, done = got >= it.c, left = Math.max(0, it.c - got);
       var src = it.s ? '<b>' + esc(it.ch) + '</b> · ' + esc(it.s) : '<b>حصن المسلم</b> — ' + esc(it.ch);
-      var quran = isQuran(it.t);
+      var hasAudio = core && !isQuran(it.t) && !!clipId(it.t);
       h += '<div class="bassam-card a2-dh' + (done ? ' is-done' : '') + '" data-i="' + i + '">' +
         '<div class="dhikr-text">' + esc(it.t) + '</div>' +
         '<div class="a2-src">المصدر: ' + src + '</div>' +
         '<div class="a2-acts">' +
         '<button class="counter-btn primary a2-count" data-inc="' + i + '">' + (done ? '✓ تم' : '<b>' + ar(left) + '</b><span>متبقي</span>') + '</button>' +
-        (quran ? '<button class="counter-btn a2-mini" data-quran="1" aria-label="الآيات بدون صوت">🔇</button>'
-          : '<button class="counter-btn a2-mini" data-say="' + i + '" aria-label="سماع الذكر">🔊</button>') +
+        (hasAudio ? '<button class="counter-btn a2-mini" data-say="' + i + '" aria-label="سماع الذكر">🔊</button>' : '') +
         '<button class="counter-btn a2-mini" data-reset="' + i + '" aria-label="إعادة العداد">' + IC.reset + '</button>' +
         '</div></div>';
     });
