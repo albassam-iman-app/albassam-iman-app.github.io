@@ -382,14 +382,31 @@
     document.documentElement.style.setProperty('--a2-navh', Math.round(nav ? nav.getBoundingClientRect().height : 64) + 'px');
     document.documentElement.style.setProperty('--a2-top', Math.round(head ? head.getBoundingClientRect().height : 0) + 'px');
   }
+  var HD = 0;
+  function pushH(st) { try { history.pushState(st, ''); HD++; } catch (e) {} }
   function open(v, gid) {
     metrics();
     root.classList.add('a2-open');
-    if (v === 'group' && gid) renderGroup(gid);
-    else renderGrid();
+    if (v === 'group' && gid) { renderGroup(gid); pushH({ bsm: 'a2', v: 'group', gid: gid }); }
+    else { renderGrid(); if (HD === 0) pushH({ bsm: 'a2', v: 'grid' }); }
   }
   function openGroup(gid) { open('group', gid); }
-  function close() { root.classList.remove('a2-open'); view = 'grid'; curGroup = null; if (audioEl) { try { audioEl.pause(); } catch (e) {} } }
+  function close() {
+    root.classList.remove('a2-open'); view = 'grid'; curGroup = null;
+    if (audioEl) { try { audioEl.pause(); } catch (e) {} }
+    if (HD > 0) { var d = HD; HD = 0; try { history.go(-d); } catch (e) {} }
+  }
+  function onPop(e) {
+    var s = e.state || {};
+    if (!document.getElementById('sec-adhkar') || !root || !root.classList.contains('a2-open')) { HD = 0; return; }
+    if (s.bsm === 'a2') {
+      HD = (s.v === 'group') ? 1 : 0;
+      if (s.v === 'group' && BY_ID[s.gid]) { view = 'group'; curGroup = s.gid; renderGroup(s.gid); }
+      else { view = 'grid'; curGroup = null; renderGrid(); }
+      return;
+    }
+    HD = 0; close();
+  }
 
   function bind() {
     page.addEventListener('click', function (e) {
@@ -399,7 +416,7 @@
       if (t.hasAttribute('data-quran')) { toast('🔇 الآيات الكريمة للقراءة فقط بدون صوت'); return; }
       if (t.hasAttribute('data-act')) {
         var a = t.getAttribute('data-act');
-        if (a === 'back') { if (view === 'group') renderGrid(); else close(); }
+        if (a === 'back') { if (HD > 0) { try { history.back(); } catch (e) { if (view === 'group') renderGrid(); else close(); } } else if (view === 'group') renderGrid(); else close(); }
         return;
       }
       if (t.hasAttribute('data-inc')) {
@@ -458,6 +475,7 @@
   }
 
   function boot() {
+    window.addEventListener('popstate', onPop);
     mount();
     sync();
     new MutationObserver(function () { sync(); }).observe(document.documentElement, { childList: true, subtree: true });
