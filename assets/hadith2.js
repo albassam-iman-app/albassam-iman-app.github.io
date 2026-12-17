@@ -79,17 +79,17 @@
   function renderGrid() {
     view = 'grid'; curCat = 'all'; curTag = 'الكل'; q = '';
     var total = D.items.length;
-    var h = headerCard('الأحاديث والأدعية', ar(total) + ' نصًا موثقًا بمصدره ودرجته', '');
+    var h = headerCard('الأحاديث والأدعية', '', '');
     h += '<div class="h2-grid">';
     CATS.forEach(function (c) {
       h += '<button class="h2-tile" data-cat="' + c.id + '">' +
         '<div class="ic">' + c.icon + '</div>' +
         '<div class="t">' + esc(c.name) + '</div>' +
-        '<div class="s">' + ar(catCount(c.id)) + ' نصًا</div></button>';
+        '</button>';
     });
     var f = favs().length;
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
-      '<div class="t">المفضلة</div><div class="s">' + (f ? ar(f) + ' نصًا محفوظًا' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
+      '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
     h += '</div>';
     page.innerHTML = h;
     page.scrollTop = 0; lastScroll = 0; lastKey = 'grid';
@@ -202,7 +202,7 @@
     var listBox = page.querySelector('[data-list]');
     if (listBox) listBox.innerHTML = h;
     var cnt = page.querySelector('[data-count]');
-    if (cnt) cnt.textContent = ar(list.length) + ' نصًا' + (curTag !== 'الكل' ? ' • ' + curTag : '');
+    if (cnt) cnt.textContent = (curTag !== 'الكل' ? curTag : '');
     renderChips();
   }
 
