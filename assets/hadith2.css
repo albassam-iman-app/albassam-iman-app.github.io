@@ -104,7 +104,7 @@
 .rd-lead { font-size: 14.5px; line-height: 2; color: var(--text-soft); margin: 0; text-align: justify; }
 .rd-h { font-size: 18px; font-weight: 700; color: var(--primary); margin: 26px 0 12px; padding-inline-start: 10px; border-inline-start: 3px solid var(--accent); line-height: 1.6; }
 .rd-p { font-size: 16.5px; line-height: 2.15; color: var(--text); margin: 0 0 6px; text-align: justify; }
-.rd-src { font-size: 11.5px; color: var(--text-soft); line-height: 1.8; margin: 0 0 14px; opacity: .85; }
+.rd-src { font-size: 11.5px; color: var(--text-soft); line-height: 1.8; margin: 0 0 14px; }
 .rd-verse { font-family: "Amiri Quran", "Scheherazade New", serif; font-size: 20px; line-height: 2.2; color: var(--text); text-align: justify; word-spacing: 2px; background: var(--bg-soft); border-inline-start: 3px solid var(--accent); border-radius: 8px; padding: 14px 14px 12px; margin: 14px 0 6px; }
 .rd-ref { font-size: 11.5px; color: var(--text-soft); line-height: 1.8; margin: 0 0 16px; }
 .rd-had { margin: 16px 0 6px; padding: 12px 14px; background: var(--bg-soft); border-radius: 8px; font-size: 16px; line-height: 2.1; color: var(--text); text-align: justify; }
@@ -118,9 +118,12 @@
 .rd-end-line { font-size: 11.5px; color: var(--text-soft); line-height: 1.9; }
 
 /* معنى الآيات من التفسير */
-.rd-taf { font-size: 15.5px; line-height: 2.05; color: #33403a; background: rgba(15,80,60,.045); border-radius: 8px; padding: 11px 13px; margin: 0 0 6px; text-align: justify; }
+.rd-taf { font-size: 15.5px; line-height: 2.05; color: var(--text); background: var(--bg-soft); border-radius: 8px; padding: 11px 13px; margin: 0 0 6px; text-align: justify; }
 .rd-taf::before { content: "المعنى: "; font-weight: 700; color: var(--primary); }
 
 /* شريط استكمال القراءة */
 .rd-resume { position: sticky; top: 0; z-index: 6; box-shadow: 0 2px 8px rgba(0,0,0,.05); display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; font-size: 13px; color: var(--text-soft); }
 .rd-resume button { background: var(--primary); color: #fff; border: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-family: inherit; }
+
+/* الوضع الليلي: رفع تباين النصوص الرمادية داخل قسم الأحاديث والقصص والأسماء */
+[data-theme=dark] .h2-page { --text-soft: #b8c5bc; }

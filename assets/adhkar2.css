@@ -168,3 +168,6 @@
   transition: opacity .2s, transform .2s; pointer-events: none;
 }
 .a2-toast.show { opacity: 1; transform: none; }
+
+/* الوضع الليلي: رفع تباين النصوص الرمادية داخل قسم الأذكار */
+[data-theme=dark] .a2-page { --text-soft: #b8c5bc; }
