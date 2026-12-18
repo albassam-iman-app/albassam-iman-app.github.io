@@ -87,6 +87,8 @@
         '<div class="t">' + esc(c.name) + '</div>' +
         '</button>';
     });
+    h += '<button class="h2-tile" data-cat="__prophets"><div class="ic">🕌</div><div class="t">قصص الأنبياء</div></button>';
+    h += '<button class="h2-tile" data-cat="__names"><div class="ic">💎</div><div class="t">أسماء الله الحسنى</div></button>';
     var f = favs().length;
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
       '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
@@ -206,6 +208,39 @@
     renderChips();
   }
 
+  function renderProphets() {
+    view = 'prophets';
+    page.innerHTML = window.BsmProphets ? window.BsmProphets.grid() : '';
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'prophets';
+    if (window.BsmProphets && !window.BSM_PROPHETS) window.BsmProphets.ensureProphets(function () { if (view === 'prophets') renderProphets(); });
+  }
+  var readId = null, saveT = null;
+  function renderProphet(id) {
+    view = 'prophet'; readId = id;
+    page.innerHTML = window.BsmProphets ? window.BsmProphets.story(id) : '';
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'prophet:' + id;
+    var saved = 0;
+    try { saved = parseInt(localStorage.getItem('bsm_read_' + id) || '0', 10) || 0; } catch (e) { saved = 0; }
+    var art = page.querySelector('.rd');
+    if (saved > 400 && art) {
+      var bar = el('div', 'rd-resume');
+      bar.innerHTML = '<span>بتكمّل من حيث وقفت</span><button type="button" class="rd-fresh">ابدأ من الأول</button>';
+      art.parentNode.insertBefore(bar, art);
+      setTimeout(function () { if (view === 'prophet' && readId === id && page.scrollTop < 60) page.scrollTop = saved; }, 80);
+      bar.querySelector('.rd-fresh').addEventListener('click', function () {
+        try { localStorage.removeItem('bsm_read_' + id); } catch (e2) {}
+        page.scrollTop = 0; if (bar.parentNode) bar.parentNode.removeChild(bar);
+      });
+    }
+    if (window.BsmProphets && !window.BSM_PROPHETS) window.BsmProphets.ensureProphets(function () { if (view === 'prophet') renderProphet(id); });
+  }
+  function renderNames() {
+    view = 'names';
+    page.innerHTML = window.BsmProphets ? window.BsmProphets.names() : '';
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'names';
+    if (window.BsmProphets && !window.BSM_NAMES) window.BsmProphets.ensureNames(function () { if (view === 'names') renderNames(); });
+  }
+
   var IC = {
     back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
   };
@@ -217,10 +252,13 @@
   }
   var HD = 0;
   function pushH(st) { try { history.pushState(st, ''); HD++; } catch (e) {} }
-  function open(v, cat) {
+  function open(v, arg) {
     metrics();
     root.classList.add('h2-open');
-    if (v === 'cat') { renderCat(cat); pushH({ bsm: 'h2', v: 'cat', cat: cat }); }
+    if (v === 'cat') { renderCat(arg); pushH({ bsm: 'h2', v: 'cat', cat: arg }); }
+    else if (v === 'prophets') { renderProphets(); pushH({ bsm: 'h2', v: 'prophets' }); }
+    else if (v === 'prophet') { renderProphet(arg); pushH({ bsm: 'h2', v: 'prophet', id: arg }); }
+    else if (v === 'names') { renderNames(); pushH({ bsm: 'h2', v: 'names' }); }
     else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
   function close() {
@@ -231,17 +269,21 @@
     var s = e.state || {};
     if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
     if (s.bsm === 'h2') {
-      HD = (s.v === 'cat') ? 1 : 0;
-      if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); } else { renderGrid(); }
+      HD = (s.v === 'prophet') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names') ? 1 : 0);
+      if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); }
+      else if (s.v === 'prophets') { renderProphets(); }
+      else if (s.v === 'prophet') { renderProphet(s.id); }
+      else if (s.v === 'names') { renderNames(); }
+      else { renderGrid(); }
       return;
     }
-    if (view === 'cat') { HD = 0; renderGrid(); pushH({ bsm: 'h2', v: 'grid' }); return; }
+    if (view !== 'grid') { HD = 0; renderGrid(); pushH({ bsm: 'h2', v: 'grid' }); return; }
     HD = 0; close();
   }
 
   function bind() {
     page.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-cat],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share]') : null;
+      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share]') : null;
       if (!t) return;
       if (t.hasAttribute('data-copy')) {
         var ci = itemById(t.getAttribute('data-copy'));
@@ -253,7 +295,13 @@
         if (si) doShare(si);
         return;
       }
-      if (t.hasAttribute('data-cat')) { open('cat', t.getAttribute('data-cat')); return; }
+      if (t.hasAttribute('data-prophet')) { open('prophet', t.getAttribute('data-prophet')); return; }
+      if (t.hasAttribute('data-cat')) {
+        var cv = t.getAttribute('data-cat');
+        if (cv === '__prophets') { open('prophets'); return; }
+        if (cv === '__names') { open('names'); return; }
+        open('cat', cv); return;
+      }
       if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
       if (t.hasAttribute('data-tag')) { curTag = t.getAttribute('data-tag'); limit = 15; renderList(); return; }
       if (t.hasAttribute('data-fav')) {
@@ -279,7 +327,15 @@
     root.appendChild(page);
     document.body.appendChild(root);
     bind();
-    page.addEventListener('scroll', function () { lastScroll = page.scrollTop; }, { passive: true });
+    page.addEventListener('scroll', function () {
+      lastScroll = page.scrollTop;
+      if (view === 'prophet' && readId) {
+        clearTimeout(saveT);
+        saveT = setTimeout(function () {
+          try { localStorage.setItem('bsm_read_' + readId, String(Math.round(page.scrollTop))); } catch (e) {}
+        }, 500);
+      }
+    }, { passive: true });
     metrics();
   }
 
@@ -289,6 +345,9 @@
     if (sec && !openNow) {
       mount();
       if (lastKey.indexOf('cat:') === 0) { open('cat', lastKey.slice(4)); return; }
+      if (lastKey.indexOf('prophet:') === 0) { open('prophets'); open('prophet', lastKey.slice(8)); return; }
+      if (lastKey === 'prophets') { open('prophets'); return; }
+      if (lastKey === 'names') { open('names'); return; }
       open('grid');
     } else if (!sec && openNow) {
       if (closeTimer) return;
