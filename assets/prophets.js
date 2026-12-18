@@ -40,7 +40,7 @@
     if (!d || !d.prophets) return loading('قصص الأنبياء');
     var h = '<div class="h2-bar">' + backBtn() + '<div class="h2-head-t">🕌 قصص الأنبياء</div></div>';
     h += '<div class="h2-psub">قصص الأنبياء من القرآن الكريم، وتفسيري ابن كثير والسعدي، وقصص الأنبياء لابن كثير.</div>';
-    h += '<div class="h2-psub" style="color:var(--accent);font-weight:700">نسخة معاينة: قصة آدم عليه السلام بالصيغة الجديدة (سرد مطوّل + عِبَر مفصّلة + «ما لم يثبت»)، وباقي الأنبياء قيد الإعداد.</div>';
+    h += '<div class="h2-psub" style="color:var(--accent);font-weight:700">الـ٢٥ نبيًّا كلهم بالصيغة الجديدة: سرد مطوّل، وعِبَر مفصّلة بأربع نقاط، وفصل «ما لم يثبت»، والمصادر.</div>';
     h += '<div class="h2-grid h2-pgrid">';
     for (var i = 0; i < d.prophets.length; i++) {
       var p = d.prophets[i];
