@@ -169,5 +169,12 @@
 }
 .a2-toast.show { opacity: 1; transform: none; }
 
-/* الوضع الليلي: رفع تباين النصوص الرمادية داخل قسم الأذكار */
-[data-theme=dark] .a2-page { --text-soft: #b8c5bc; }
+/* الوضع الليلي: كل النصوص بتاخد متغيّرات الثيم وتباينها يبان على الخلفية الغامقة */
+[data-theme=dark] .a2-page { --text-soft: #b8c5bc; --on-primary: #0b1410; }
+[data-theme=dark] .a2-hero,
+[data-theme=dark] .a2-hero-kicker,
+[data-theme=dark] .a2-hero-cta,
+[data-theme=dark] .a2-due,
+[data-theme=dark] .a2-btn,
+[data-theme=dark] .a2-notif-ic { color: var(--on-primary); }
+[data-theme=dark] .a2-hero-cta { background: rgba(255,255,255,.35); border-color: rgba(11,20,16,.35); }
