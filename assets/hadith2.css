@@ -132,3 +132,12 @@
 [data-theme=dark] .rd-grade,
 [data-theme=dark] .rd-resume button { color: var(--on-primary); }
 [data-theme=dark] .h2-cat { color: var(--green-text); }
+
+/* ===== موسوعة الأنبياء: عناوين فرعية + عِبَر بأربع نقاط + تنبيهات ===== */
+.rd-sub { font-size: 15px; font-weight: 700; color: var(--primary); margin: 20px 0 8px; line-height: 1.75; }
+.rd-les { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; background: var(--bg-soft); }
+.rd-les-h { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 8px; line-height: 1.6; }
+.rd-les-row { display: flex; gap: 8px; margin: 0 0 8px; font-size: 15.5px; line-height: 2; text-align: justify; }
+.rd-les-k { flex: 0 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px; font-size: 11.5px; color: var(--primary); height: fit-content; margin-top: 5px; font-weight: 700; }
+.rd-les-v { flex: 1; }
+.rd-note { background: var(--bg-soft); border: 1px dashed var(--border); border-radius: 10px; padding: 12px 14px; font-size: 15px; line-height: 2; margin: 14px 0; text-align: justify; }

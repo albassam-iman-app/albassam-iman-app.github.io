@@ -40,6 +40,7 @@
     if (!d || !d.prophets) return loading('قصص الأنبياء');
     var h = '<div class="h2-bar">' + backBtn() + '<div class="h2-head-t">🕌 قصص الأنبياء</div></div>';
     h += '<div class="h2-psub">قصص الأنبياء من القرآن الكريم، وتفسيري ابن كثير والسعدي، وقصص الأنبياء لابن كثير.</div>';
+    h += '<div class="h2-psub" style="color:var(--accent);font-weight:700">نسخة معاينة: قصة آدم عليه السلام بالصيغة الجديدة (سرد مطوّل + عِبَر مفصّلة + «ما لم يثبت»)، وباقي الأنبياء قيد الإعداد.</div>';
     h += '<div class="h2-grid h2-pgrid">';
     for (var i = 0; i < d.prophets.length; i++) {
       var p = d.prophets[i];
@@ -74,6 +75,23 @@
     }
     if (b.t === 'tf') {
       return '<div class="rd-taf">' + esc(b.text) + '</div>' + srcLine('rd-src');
+    }
+    if (b.t === 'sub') {
+      ctx.last = '';
+      return '<h3 class="rd-sub">' + esc(b.text) + '</h3>';
+    }
+    if (b.t === 'les') {
+      var lh = '<div class="rd-les"><div class="rd-les-h">' + esc(b.head) + '</div>';
+      var ps = b.parts || [];
+      for (var li = 0; li < ps.length; li++) {
+        lh += '<div class="rd-les-row">' +
+          (ps[li].k ? '<span class="rd-les-k">' + esc(ps[li].k) + '</span>' : '') +
+          '<span class="rd-les-v">' + esc(ps[li].v) + '</span></div>';
+      }
+      return lh + '</div>';
+    }
+    if (b.t === 'note') {
+      return '<div class="rd-note">' + esc(b.text) + '</div>';
     }
     if (b.t === 'h') {
       return '<blockquote class="rd-had">' + esc(b.text) + '</blockquote>' +
