@@ -8,27 +8,33 @@
   if (window.__bsmHadith2) return;
   window.__bsmHadith2 = 1;
 
-  var Q0 = new URLSearchParams(location.search);
-  var D = window.BSM_HADITH;
-  if (!D || !D.items) {
-    // بيانات الأحاديث بتتحمّل بعدنا — نستنى لحد ما توصل
-    var tries = 0;
-    var iv = setInterval(function () {
-      tries++;
-      if (window.BSM_HADITH && window.BSM_HADITH.items) { clearInterval(iv); window.__bsmHadith2 = 0; start(window.BSM_HADITH); }
-      else if (tries > 2000) clearInterval(iv);
-    }, 200);
-    return;
-  }
-  start(D);
+  /* الشكل القديم (hadith-section.js) بيتخفي من أول رسم. القاعدة بتتحقن من هنا مش من
+     CSS ثابت، عشان لو الملف ده نفسه ما اتحمّلش يفضل القديم شغال كخطة بديلة. */
+  try {
+    var hideOld = document.createElement('style');
+    hideOld.id = 'h2-hide-old';
+    hideOld.textContent = '#sec-hadith{visibility:hidden!important}';
+    (document.head || document.documentElement).appendChild(hideOld);
+  } catch (e) {}
 
-  function start(D) {
+  var Q0 = new URLSearchParams(location.search);
+  var DATA_READY = !!(window.BSM_HADITH && window.BSM_HADITH.items);
+  /* بنشتغل فورًا حتى لو البيانات لسه ماوصلتش: بنعرض سكيليتون، وبنجيب البيانات بنفسنا. */
+  start(DATA_READY ? window.BSM_HADITH : null);
+
+  function start(D0) {
 
   var FAV_KEY = 'bassam_hadith_favs_v1';
   var PREVIEW = !/albassam-iman-app\.github\.io$/.test(location.hostname);
-  var CATS = D.categories || [];
-  var CATNAME = {};
-  CATS.forEach(function (c) { CATNAME[c.id] = c.name; });
+  var D = D0 || { categories: [], items: [], tags: [] };
+  var CATS = [], CATNAME = {};
+  function setData(d) {
+    D = d; DATA_READY = true;
+    CATS = D.categories || [];
+    CATNAME = {};
+    CATS.forEach(function (c) { CATNAME[c.id] = c.name; });
+  }
+  if (D0) setData(D0);
 
   var root, page, view = 'grid', curCat = 'all', curTag = 'الكل', q = '', limit = 15, inited = false;
   var lastKey = '', lastScroll = 0, closeTimer = null;
@@ -76,10 +82,64 @@
       (sub ? '<div class="h2-head-sub">' + esc(sub) + '</div>' : '') + '</div>' + (right || '') + '</div>';
   }
 
+  /* تحميل البيانات بيتم هنا بدل ما نستنى hadith-section.js، وفيه حالة فشل وزرار إعادة محاولة */
+  var dataLoading = false, dataFailed = false, dataWaiters = [];
+  function loadData(cb) {
+    if (DATA_READY) { try { cb(false); } catch (e) {} return; }
+    dataWaiters.push(cb);
+    if (dataLoading || dataFailed) return;
+    dataLoading = true;
+    var sc = document.createElement('script');
+    sc.src = '/assets/hadith-data.js';
+    sc.onload = function () {
+      dataLoading = false;
+      var d = window.BSM_HADITH;
+      var ok = !!(d && d.items && d.items.length);
+      if (ok) setData(d); else dataFailed = true;
+      var ps = dataWaiters; dataWaiters = [];
+      ps.forEach(function (f) { try { f(!ok); } catch (e) {} });
+    };
+    sc.onerror = function () {
+      dataLoading = false; dataFailed = true;
+      try { if (sc.parentNode) sc.parentNode.removeChild(sc); } catch (e) {}
+      var ps = dataWaiters; dataWaiters = [];
+      ps.forEach(function (f) { try { f(true); } catch (e) {} });
+    };
+    document.head.appendChild(sc);
+  }
+  function ensureData() {
+    if (DATA_READY || dataLoading || dataFailed) return;
+    loadData(function () { if (view === 'grid') renderGrid(); });
+  }
+  function retryData() {
+    if (dataLoading) return;
+    dataFailed = false;
+    renderGrid();
+    loadData(function () { if (view === 'grid') renderGrid(); });
+  }
+  function skeletonGrid() {
+    var h = '<div class="h2-grid">';
+    for (var i = 0; i < 6; i++) h += '<div class="h2-tile h2-sk" aria-hidden="true"><div class="h2-sk-ic"></div><div class="h2-sk-t"></div></div>';
+    h += '<div class="h2-tile wide h2-sk" aria-hidden="true"><div class="h2-sk-ic"></div><div class="h2-sk-t" style="width:45%;margin:0"></div></div>';
+    h += '</div><div class="h2-sk-note">بيتم تحميل الأحاديث…</div>';
+    return h;
+  }
+  function errorCard() {
+    return '<div class="h2-err"><div class="h2-err-ic">⚠️</div>' +
+      '<div class="h2-err-t">تعذّر تحميل النصوص</div>' +
+      '<div class="h2-err-s">اتأكد من الاتصال بالنت وجرّب تاني.</div>' +
+      '<button type="button" class="h2-retry" data-retry="1">إعادة المحاولة</button></div>';
+  }
+
   function renderGrid() {
     view = 'grid'; curCat = 'all'; curTag = 'الكل'; q = '';
-    var total = D.items.length;
     var h = headerCard('الأحاديث والأدعية', '', '');
+    if (!DATA_READY) {
+      h += dataFailed ? errorCard() : skeletonGrid();
+      page.innerHTML = h;
+      page.scrollTop = 0; lastScroll = 0; lastKey = 'grid';
+      return;
+    }
     h += '<div class="h2-grid">';
     CATS.forEach(function (c) {
       h += '<button class="h2-tile" data-cat="' + c.id + '">' +
@@ -283,8 +343,9 @@
 
   function bind() {
     page.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share]') : null;
+      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry]') : null;
       if (!t) return;
+      if (t.hasAttribute('data-retry')) { retryData(); return; }
       if (t.hasAttribute('data-copy')) {
         var ci = itemById(t.getAttribute('data-copy'));
         if (ci) doCopy(shareText(ci), function (ok) { toast(ok ? 'تم النسخ ✅' : 'تعذّر النسخ'); });
@@ -349,6 +410,7 @@
       if (lastKey === 'prophets') { open('prophets'); return; }
       if (lastKey === 'names') { open('names'); return; }
       open('grid');
+      ensureData();
     } else if (!sec && openNow) {
       if (closeTimer) return;
       closeTimer = setTimeout(function () {

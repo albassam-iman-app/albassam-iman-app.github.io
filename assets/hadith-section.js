@@ -429,6 +429,8 @@
 
   /* نقطة الوصل مع التطبيق: عنصر section يبعته React، وإحنا نرسم جواه */
   window.BsmHadithRef = function (el) {
+    /* لو الشكل الجديد (hadith2.js) اتحمّل، مبنرسمش القديم خالص */
+    if (window.__bsmHadith2) { mountEl = null; return; }
     if (!el) { mountEl = null; return; }
     mountEl = el;
     el.addEventListener('click', onClick);

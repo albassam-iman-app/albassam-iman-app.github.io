@@ -141,3 +141,16 @@
 .rd-les-k { flex: 0 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px; font-size: 11.5px; color: var(--primary); height: fit-content; margin-top: 5px; font-weight: 700; }
 .rd-les-v { flex: 1; }
 .rd-note { background: var(--bg-soft); border: 1px dashed var(--border); border-radius: 10px; padding: 12px 14px; font-size: 15px; line-height: 2; margin: 14px 0; text-align: justify; }
+
+/* ===== حالات التحميل والفشل (سكيليتون + رسالة فشل وزرار إعادة محاولة) ===== */
+.h2-sk { pointer-events: none; }
+.h2-sk-ic { width: 40px; height: 40px; border-radius: 12px; margin: 0 auto 8px; background: var(--bg-soft); animation: h2-skp 1.1s ease-in-out infinite; }
+.h2-sk-t { width: 70%; height: 12px; border-radius: 6px; margin: 0 auto; background: var(--bg-soft); animation: h2-skp 1.1s ease-in-out infinite; }
+.h2-tile.wide.h2-sk .h2-sk-ic { margin: 0; }
+.h2-sk-note { text-align: center; font-size: 12.5px; color: var(--text-soft); margin-top: 14px; }
+@keyframes h2-skp { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.h2-err { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px 18px; text-align: center; }
+.h2-err-ic { font-size: 26px; margin-bottom: 8px; }
+.h2-err-t { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+.h2-err-s { font-size: 12.5px; color: var(--text-soft); line-height: 1.8; margin-bottom: 14px; }
+.h2-retry { font-family: inherit; font-size: 13.5px; font-weight: 700; color: #fff; background: var(--primary); border: 0; border-radius: var(--radius-sm); padding: 11px 22px; cursor: pointer; }
