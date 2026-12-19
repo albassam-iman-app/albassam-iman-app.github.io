@@ -149,6 +149,9 @@
     });
     h += '<button class="h2-tile" data-cat="__prophets"><div class="ic">🕌</div><div class="t">قصص الأنبياء</div></button>';
     h += '<button class="h2-tile" data-cat="__names"><div class="ic">💎</div><div class="t">أسماء الله الحسنى</div></button>';
+    h += '<button class="h2-tile wide" data-cat="__lib"><div class="ic">🎙️</div><div style="flex:1">' +
+      '<div class="t">أعظم حلقات الدكتور مصطفى محمود</div>' +
+      '<div class="s">مكتبة العلم والإيمان</div></div></button>';
     var f = favs().length;
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
       '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
@@ -244,7 +247,11 @@
     var list = filtered();
     var shown = list.slice(0, limit);
     var h = '';
-    if (!shown.length) h = '<div class="h2-empty">مفيش نتائج مطابقة.</div>';
+    if (view === 'fav') {
+      var pf = libItems().filter(function (i) { return isFav(libFavId(i.id)); });
+      if (pf.length) h += '<div class="h2-podfavhead">🎙️ حلقات محفوظة</div>' + pf.map(libCard).join('');
+    }
+    if (!shown.length && !h) h = '<div class="h2-empty">مفيش نتائج مطابقة.</div>';
     shown.forEach(function (it) {
       var isQ = it.cat === 'quran';
       h += '<div class="bassam-card h2-card" data-id="' + it.id + '">' +
@@ -266,6 +273,130 @@
     var cnt = page.querySelector('[data-count]');
     if (cnt) cnt.textContent = (curTag !== 'الكل' ? curTag : '');
     renderChips();
+  }
+
+  /* ===== مكتبة أعظم حلقات الدكتور مصطفى محمود (جوه قسم الأحاديث) =====
+     البيانات في assets/library-data.js: كل حلقة سجل واحد، وتظهر في أكتر من تصنيف بنفس السجل. */
+  var LIB_PREFIX = 'pod:';
+  var libCatId = null;
+  function libData() { return window.BSM_LIBRARY || {}; }
+  function libItems() { var L = libData(); return L.items ? L.items : []; }
+  function libCats() { var L = libData(); return L.cats ? L.cats : []; }
+  function libById(id) {
+    var l = libItems();
+    for (var i = 0; i < l.length; i++) { if (String(l[i].id) === String(id)) return l[i]; }
+    return null;
+  }
+  function libFavId(id) { return LIB_PREFIX + id; }
+  function libThumb(it) { return 'https://i.ytimg.com/vi/' + it.yt + '/hqdefault.jpg'; }
+  function libUrl(it) { return 'https://www.youtube.com/watch?v=' + it.yt; }
+  function libCatCount(cid) {
+    return libItems().filter(function (i) { return (i.cats || []).indexOf(cid) !== -1; }).length;
+  }
+  var libLoading = false;
+  function ensureLib(cb) {
+    if (window.BSM_LIBRARY && window.BSM_LIBRARY.items) { cb(); return; }
+    if (libLoading) return;
+    libLoading = true;
+    var sc = document.createElement('script');
+    sc.src = '/assets/library-data.js';
+    sc.onload = function () { libLoading = false; cb(); };
+    sc.onerror = function () { libLoading = false; };
+    document.head.appendChild(sc);
+  }
+  function libShare(it) {
+    var text = it.title + '\n' + (it.desc || '') + '\n\n' + libUrl(it) + '\n— من تطبيق البسّام';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'البسّام — ' + it.title, text: text, url: libUrl(it) }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+        });
+        return;
+      } catch (e) {}
+    }
+    doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+  }
+  function libCard(it) {
+    var fid = libFavId(it.id), on = isFav(fid);
+    return '<div class="bassam-card h2-card h2-podcard" data-libitem="' + esc(it.id) + '">' +
+      '<div class="h2-podrow">' +
+      '<img class="h2-podthumb" src="' + esc(libThumb(it)) + '" alt="" loading="lazy">' +
+      '<div class="h2-podmeta"><div class="h2-podtitle">' + esc(it.title) + '</div>' +
+      '<div class="h2-poddur">⏱ ' + esc(ar(it.dur || '')) + '</div></div>' +
+      '<button class="h2-fav' + (on ? ' on' : '') + '" data-libfav="' + esc(it.id) + '" aria-label="حفظ في المفضلة">' + (on ? '★' : '☆') + '</button>' +
+      '</div>' +
+      '<div class="h2-poddesc">' + esc(it.desc) + '</div>' +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(libUrl(it)) + '" target="_blank" rel="noopener">▶ مشاهدة</a>' +
+      '<button type="button" class="counter-btn h2-act" data-libshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '</div></div>';
+  }
+  function renderLibList() {
+    var box = page.querySelector('[data-list]');
+    if (!box) return;
+    var list = libItems().filter(function (i) { return (i.cats || []).indexOf(libCatId) !== -1; });
+    if (!list.length) { box.innerHTML = '<div class="h2-empty">مفيش حلقات هنا لسه.</div>'; return; }
+    box.innerHTML = list.map(libCard).join('');
+  }
+  function renderLib() {
+    view = 'lib';
+    var L = libData();
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🎙️ مكتبة الحلقات</div></div>';
+    h += '<div class="h2-libcard">' +
+      '<img class="h2-libimg" src="' + esc(L.hero || '') + '" alt="">' +
+      '<div class="h2-libh">' + esc(L.title || 'أعظم حلقات الدكتور مصطفى محمود') + '</div>' +
+      (L.heroNote ? '<div class="h2-libnote">' + esc(L.heroNote) + '</div>' : '') +
+      '<div class="h2-libintro">' + esc(L.intro || '') + '</div>' +
+      '</div>';
+    h += '<div class="h2-grid h2-libcats">';
+    libCats().forEach(function (c) {
+      h += '<button class="h2-tile h2-libcat" data-libcat="' + esc(c.id) + '">' +
+        '<div class="ic">' + c.icon + '</div>' +
+        '<div class="t">' + esc(c.name) + '</div>' +
+        '<div class="s">' + ar(String(libCatCount(c.id))) + ' حلقة</div>' +
+        '</button>';
+    });
+    h += '</div>';
+    page.innerHTML = h;
+    if (!libItems().length) {
+      ensureLib(function () { if (view === 'lib') renderLib(); });
+    }
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'lib';
+  }
+  function renderLibCat(cid) {
+    var c = libCats().filter(function (x) { return x.id === cid; })[0] || { name: 'حلقات', desc: '', icon: '🎙️' };
+    view = 'libcat'; libCatId = cid;
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">' + c.icon + ' ' + esc(c.name) + '</div></div>';
+    if (c.desc) h += '<div class="h2-psub">' + esc(c.desc) + '</div>';
+    h += '<div class="h2-count">' + ar(String(libCatCount(cid))) + ' حلقة</div>';
+    h += '<div data-list="1"></div>';
+    page.innerHTML = h;
+    renderLibList();
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'libcat:' + cid;
+  }
+  function renderLibItem(id) {
+    var it = libById(id);
+    if (!it) { renderLib(); return; }
+    view = 'libitem';
+    var fid = libFavId(it.id), on = isFav(fid);
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🎙️ حلقة</div></div>';
+    h += '<div class="bassam-card h2-card h2-podcard">' +
+      '<img class="h2-podhero" src="' + esc(libThumb(it)) + '" alt="">' +
+      '<div class="h2-podh">' + esc(it.title) + '</div>' +
+      '<div class="h2-podsub">⏱ ' + esc(ar(it.dur || '')) + ' · ' + esc(it.ch || 'يوتيوب') + '</div>' +
+      '<div class="h2-podbody">' + esc(it.desc) + '</div>' +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(libUrl(it)) + '" target="_blank" rel="noopener">▶ مشاهدة</a>' +
+      '<button type="button" class="counter-btn h2-act" data-libshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '<button type="button" class="counter-btn h2-act" data-liblink="' + esc(it.id) + '">🔗 نسخ الرابط</button>' +
+      '<button type="button" class="counter-btn h2-act" data-libfav="' + esc(it.id) + '">' + (on ? '★ محفوظة' : '☆ حفظ') + '</button>' +
+      '</div></div>';
+    page.innerHTML = h;
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'libitem:' + id;
   }
 
   function renderProphets() {
@@ -319,6 +450,9 @@
     else if (v === 'prophets') { renderProphets(); pushH({ bsm: 'h2', v: 'prophets' }); }
     else if (v === 'prophet') { renderProphet(arg); pushH({ bsm: 'h2', v: 'prophet', id: arg }); }
     else if (v === 'names') { renderNames(); pushH({ bsm: 'h2', v: 'names' }); }
+    else if (v === 'lib') { renderLib(); pushH({ bsm: 'h2', v: 'lib' }); }
+    else if (v === 'libcat') { renderLibCat(arg); pushH({ bsm: 'h2', v: 'libcat', cat: arg }); }
+    else if (v === 'libitem') { renderLibItem(arg); pushH({ bsm: 'h2', v: 'libitem', id: arg }); }
     else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
   function close() {
@@ -329,11 +463,14 @@
     var s = e.state || {};
     if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
     if (s.bsm === 'h2') {
-      HD = (s.v === 'prophet') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names') ? 1 : 0);
+      HD = (s.v === 'prophet' || s.v === 'libitem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat') ? 1 : 0);
       if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); }
       else if (s.v === 'prophets') { renderProphets(); }
       else if (s.v === 'prophet') { renderProphet(s.id); }
       else if (s.v === 'names') { renderNames(); }
+      else if (s.v === 'lib') { renderLib(); }
+      else if (s.v === 'libcat') { renderLibCat(s.cat); }
+      else if (s.v === 'libitem') { renderLibItem(s.id); }
       else { renderGrid(); }
       return;
     }
@@ -343,7 +480,8 @@
 
   function bind() {
     page.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry]') : null;
+      if (e.target.closest && e.target.closest('a[href]')) return;
+      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink]') : null;
       if (!t) return;
       if (t.hasAttribute('data-retry')) { retryData(); return; }
       if (t.hasAttribute('data-copy')) {
@@ -356,11 +494,33 @@
         if (si) doShare(si);
         return;
       }
+      if (t.hasAttribute('data-libcat')) { open('libcat', t.getAttribute('data-libcat')); return; }
+      if (t.hasAttribute('data-libitem')) { open('libitem', t.getAttribute('data-libitem')); return; }
+      if (t.hasAttribute('data-liblink')) {
+        var lli = libById(t.getAttribute('data-liblink'));
+        if (lli) doCopy(libUrl(lli), function (ok) { toast(ok ? 'تم نسخ الرابط' : 'تعذّر النسخ'); });
+        return;
+      }
+      if (t.hasAttribute('data-libshare')) {
+        var lsh = libById(t.getAttribute('data-libshare'));
+        if (lsh) libShare(lsh);
+        return;
+      }
+      if (t.hasAttribute('data-libfav')) {
+        var lfid = libFavId(t.getAttribute('data-libfav'));
+        toggleFav(lfid);
+        var lon = isFav(lfid);
+        t.classList.toggle('on', lon);
+        if (view === 'libitem') t.textContent = lon ? '★ محفوظة' : '☆ حفظ';
+        else t.textContent = lon ? '★' : '☆';
+        return;
+      }
       if (t.hasAttribute('data-prophet')) { open('prophet', t.getAttribute('data-prophet')); return; }
       if (t.hasAttribute('data-cat')) {
         var cv = t.getAttribute('data-cat');
         if (cv === '__prophets') { open('prophets'); return; }
         if (cv === '__names') { open('names'); return; }
+        if (cv === '__lib') { open('lib'); return; }
         open('cat', cv); return;
       }
       if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
@@ -409,6 +569,9 @@
       if (lastKey.indexOf('prophet:') === 0) { open('prophets'); open('prophet', lastKey.slice(8)); return; }
       if (lastKey === 'prophets') { open('prophets'); return; }
       if (lastKey === 'names') { open('names'); return; }
+      if (lastKey === 'lib') { open('lib'); return; }
+      if (lastKey.indexOf('libcat:') === 0) { open('lib'); open('libcat', lastKey.slice(7)); return; }
+      if (lastKey.indexOf('libitem:') === 0) { open('lib'); open('libitem', lastKey.slice(8)); return; }
       open('grid');
       ensureData();
     } else if (!sec && openNow) {
