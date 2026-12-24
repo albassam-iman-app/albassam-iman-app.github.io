@@ -18,10 +18,8 @@
   var ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   var ICON_HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14V9a8 8 0 0116 0v5"/><rect x="2" y="13" width="4" height="7" rx="1.6"/><rect x="18" y="13" width="4" height="7" rx="1.6"/></svg>';
 
-  var overlay = null, head, bodyEl, titleEl, subEl, player, pTitle, pSub, pToggle;
-  var view = 'sheikhs', curSheikh = null, curVer = null, current = null;
-  var audio = new Audio();
-  audio.preload = 'none';
+  var overlay = null, head, bodyEl, titleEl, subEl;
+  var view = 'sheikhs', curSheikh = null, curVer = null;
 
   function sheikhById(id) {
     for (var i = 0; i < D.sheikhs.length; i++) if (D.sheikhs[i].id === id) return D.sheikhs[i];
@@ -39,24 +37,14 @@
     t._h = setTimeout(function () { t.classList.remove('show'); }, 2400);
   }
 
-  /* ---------- audio ---------- */
-  function syncPlayer() {
-    if (pToggle) pToggle.innerHTML = audio.paused ? ICON_PLAY : ICON_PAUSE;
-  }
-  audio.addEventListener('play', syncPlayer);
-  audio.addEventListener('pause', syncPlayer);
-  audio.addEventListener('ended', syncPlayer);
-
+  /* ---------- audio (shared player bar) ---------- */
   function playSurah(sh, ver, surah) {
     var url = surah.url || (ver.server + pad3(surah.n) + '.mp3');
-    if (current && current.url === url && !audio.paused) { audio.pause(); return; }
-    current = { url: url, sh: sh, ver: ver, surah: surah };
-    audio.src = url;
-    audio.play().catch(function () { toast('مش قادر يشغّل التلاوة، جرّب تاني'); });
-    pTitle.textContent = surah.name;
-    pSub.textContent = sh.name + ' • ' + ver.label;
-    player.classList.add('on');
-    syncPlayer();
+    if (window.BassamPlayer) {
+      window.BassamPlayer.play({ url: url, title: surah.name, subtitle: sh.name + ' • ' + ver.label });
+    } else {
+      toast('المشغل مش جاهز، جرّب تاني');
+    }
   }
 
   function downloadUrl(url, label) {
@@ -191,35 +179,13 @@
           '<span class="rec-head-ico">' + ICON_HEAD + '</span>' +
         '</div>' +
       '</header>' +
-      '<main class="rec-body" id="rec-body"></main>' +
-      '<div class="rec-player" id="rec-player">' +
-        '<div class="rec-avatar sm">' + ICON_HEAD + '</div>' +
-        '<div class="rec-pbody"><div class="rec-ptitle" id="rec-ptitle">—</div><div class="rec-psub" id="rec-psub">—</div></div>' +
-        '<button class="rec-sbtn play" id="rec-ptoggle" aria-label="تشغيل أو إيقاف">' + ICON_PLAY + '</button>' +
-        '<button class="rec-sbtn" id="rec-pclose" aria-label="إغلاق المشغل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
-      '</div>';
-    overlay.appendChild(audio);
+      '<main class="rec-body" id="rec-body"></main>';
     document.body.appendChild(overlay);
     head = overlay.querySelector('.rec-head');
     bodyEl = overlay.querySelector('#rec-body');
     titleEl = overlay.querySelector('#rec-title');
     subEl = overlay.querySelector('#rec-sub');
-    player = overlay.querySelector('#rec-player');
-    pTitle = overlay.querySelector('#rec-ptitle');
-    pSub = overlay.querySelector('#rec-psub');
-    pToggle = overlay.querySelector('#rec-ptoggle');
     overlay.querySelector('.rec-back').addEventListener('click', goBack);
-    pToggle.addEventListener('click', function () {
-      if (!current) return;
-      if (audio.paused) audio.play().catch(function () {}); else audio.pause();
-    });
-    overlay.querySelector('#rec-pclose').addEventListener('click', function () {
-      audio.pause();
-      try { audio.removeAttribute('src'); } catch (e) {}
-      current = null;
-      player.classList.remove('on');
-    });
-    audio.addEventListener('play', function () { if (current) player.classList.add('on'); syncPlayer(); });
   }
 
   function open() {
@@ -233,7 +199,6 @@
     if (!overlay) return;
     overlay.classList.remove('rec-open');
     document.documentElement.classList.remove('rec-lock');
-    audio.pause();
   }
 
   /* ---------- home card ---------- */
