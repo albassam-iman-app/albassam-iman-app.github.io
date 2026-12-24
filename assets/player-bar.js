@@ -162,6 +162,12 @@
       fTextWrap.classList.toggle('txt-off', !textShown);
     }
     if (fHero) fHero.classList.toggle('on', heroOn);
+    if (fAvatar) {
+      var src = current.photo || '/icon.svg';
+      var img = fAvatar.querySelector('img');
+      if (img && img.getAttribute('src') !== src) img.setAttribute('src', src);
+      fAvatar.classList.toggle('photo', !!current.photo);
+    }
     if (fHeroTitle) fHeroTitle.textContent = current.title || '';
     if (fHeroSheikh) fHeroSheikh.textContent = current.subtitle || '';
     if (full) {

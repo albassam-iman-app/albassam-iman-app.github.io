@@ -40,6 +40,8 @@ html.rec-lock #root{visibility:hidden}
 #rec-overlay .rec-sheikh:hover{transform:translateY(-2px)}
 #rec-overlay .rec-avatar{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--primary-soft));color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:var(--shadow)}
 #rec-overlay .rec-avatar svg{width:24px;height:24px}
+#rec-overlay .rec-avatar-photo{padding:0;overflow:hidden;border:2px solid var(--accent-soft);background:var(--bg-soft)}
+#rec-overlay .rec-avatar-photo img{width:100%;height:100%;object-fit:cover;display:block}
 #rec-overlay .rec-avatar.sm{width:38px;height:38px;border-radius:12px}
 #rec-overlay .rec-avatar.sm svg{width:20px;height:20px}
 #rec-overlay .rec-sheikh-body{flex:1;min-width:0}

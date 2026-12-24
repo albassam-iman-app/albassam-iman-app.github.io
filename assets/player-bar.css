@@ -26,6 +26,8 @@ html.bsm-player-on #rec-overlay .rec-body{padding-bottom:210px}
 #bsm-player-full .bfp-collapse svg{width:20px;height:20px}
 #bsm-player-full .bfp-avatar{width:76px;height:76px;border-radius:50%;background:var(--accent-soft);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;padding:7px}
 #bsm-player-full .bfp-avatar img{width:100%;height:100%;object-fit:contain}
+#bsm-player-full .bfp-avatar.photo{padding:0;overflow:hidden;background:var(--bg-soft)}
+#bsm-player-full .bfp-avatar.photo img{object-fit:cover;border-radius:50%}
 #bsm-player-full .bfp-title{font-size:24px;font-weight:700;text-align:center;color:var(--text);margin:12px 0 2px;line-height:1.35}
 #bsm-player-full .bfp-sheikh{font-size:17px;font-weight:700;text-align:center;color:var(--primary);margin-bottom:12px}
 [data-theme=dark] #bsm-player-full .bfp-sheikh{color:var(--accent)}
