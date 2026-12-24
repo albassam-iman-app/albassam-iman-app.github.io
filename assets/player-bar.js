@@ -431,7 +431,7 @@
   }
   function msState() {
     if (!('mediaSession' in navigator)) return;
-    var st = playing() ? 'playing' : 'paused';
+    var st = current ? (playing() ? 'playing' : 'paused') : 'none';
     if (st === msLastState) return;
     msLastState = st;
     try { navigator.mediaSession.playbackState = st; } catch (e) {}
