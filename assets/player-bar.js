@@ -531,7 +531,7 @@
   /* عدّاد وقت محلي لوضع المشغل الأصلي (الجسر مش بيقول موضع التشغيل) */
   var nativeElapsed = 0, nativeRunStart = 0, nativeUiTimer = null;
   var livePos = -1, liveDur = -1;   /* من جسر 1.5.5: position() */
-  var expectedDur = 0, nativeWait = '', nativeRetryAt = 0, nativeRetryTimer = null;
+  var expectedDur = 0, nativeWait = '', nativeRetryAt = 0, nativeRetryTimer = null, nativeLocalPath = '';
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -660,7 +660,10 @@
     if (navigator.onLine === false) { setWait('مستني النت… هيكمّل لوحده أول ما يرجع'); return; }
     setWait('بيحمّل…');
     try {
-      if (window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation) {
+      if (nativeLocalPath && window.AlbassamApp.playLocal) {
+        window.AlbassamApp.playLocal(nativeLocalPath, nativeTitle(current), current.subtitle || '');
+        nativeMarkPlay();
+      } else if (window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation) {
         window.AlbassamApp.mediaPlayRecitation(current.url, nativeTitle(current), current.subtitle || '');
         nativeMarkPlay();
         if (resumeAt) setTimeout(function () {
@@ -720,7 +723,7 @@
     nativePlaying = true;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
     nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
-    expectedDur = 0; nativeWait = ''; nativeRetryAt = 0;
+    expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = '';
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
@@ -729,12 +732,31 @@
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
     return true;
   }
+  /* تشغيل ملف محفوظ جوه التطبيق (1.5.7+): فوري، أوفلاين، ويكمّل في الخلفية */
+  function playLocalNative(track, path) {
+    if (!track || !path) return false;
+    if (!window.AlbassamApp || !window.AlbassamApp.playLocal) return false;
+    killOthers();
+    current = track;
+    nativeOn = true; nativePlaying = true;
+    nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
+    expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = path;
+    try { window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || ''); } catch (e) {}
+    nativeLocalPath = path;
+    probeDuration(track.url, function (d) { if (nativeOn) { nativeDur = d; if (!expectedDur) expectedDur = Math.round(d * 1000); } });
+    nativeUiOn();
+    paintTrack(); paint(); showFull();
+    if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
+    return true;
+  }
+
   function nativeToggle() {
     if (!nativeOn || !current) return;
     if (nativePlaying) nativePausedAt = Date.now();
     else if (nativePausedAt) { nativeStart += Date.now() - nativePausedAt; nativePausedAt = 0; }
     try {
       if (nativePlaying) window.AlbassamApp.mediaPause();
+      else if (nativeLocalPath && window.AlbassamApp.playLocal) window.AlbassamApp.playLocal(nativeLocalPath, nativeTitle(current), current.subtitle || '');
       else if (window.AlbassamApp.mediaPlayRecitation) window.AlbassamApp.mediaPlayRecitation(current.url, current.title || '', current.subtitle || '');
       else window.AlbassamApp.mediaPlay(current.url);
     } catch (e) {}
@@ -868,6 +890,7 @@
     audio: audio,
     play: play,
     playNative: playNative,
+    playLocalNative: playLocalNative,
     adoptNative: adoptNative,
     isNative: function () { return nativeOn; },
     open: function (track) { if (track) { current = track; paintTrack(); } showFull(); },

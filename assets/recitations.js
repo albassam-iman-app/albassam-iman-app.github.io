@@ -152,6 +152,17 @@
        الاستثناء الوحيد: محمّل + مفيش نت → بنشغّله جوه الصفحة من الكاش. */
     /* المحلي الأول دايمًا: لو السورة محمّلة تتشغّل من الكاش فورًا (بدون نت وبدون انتظار)،
        حتى لو فيه نت وحتى لو المشغل الأصلي متاح. التحميل للمش محمّل بس. */
+    var surahNo = isItems(ver) ? (ver.list[idx] && ver.list[idx].n) : ver.list[idx];
+    /* 1) ملف محفوظ جوه التطبيق (1.5.7+): فوري + أوفلاين + يكمّل في الخلفية */
+    if (canNative && surahNo && window.BassamPlayer.playLocalNative) {
+      var lp = nativeSavedPath(sh.id, ver.id, surahNo);
+      if (lp) {
+        t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
+        if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
+        if (window.BassamPlayer.playLocalNative(t, lp)) return;
+      }
+    }
+    /* 2) كاش المتصفح: تشغيل فوري جوه الصفحة (بدون نت) */
     var cached = dlHas(t.url) || (AYAH_DIR[ver.id] && dlHasSurah && dlHasSurah(ver.id, ver.list[idx]));
     if (window.BSM_NATIVE_REC !== false && canNative && !cached && window.BassamPlayer.playNative) {
       t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
@@ -177,6 +188,22 @@
       if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
       window.BassamPlayer.play(t);
     }
+  }
+
+  /* اسم الملف المحلي جوه التطبيق (1.5.7+) — لازم يبقى نفسه وقت التنزيل ووقت التشغيل */
+  function nativeName(shId, verId, n) { return 'bsm-' + shId + '-' + verId + '-' + n + '.mp3'; }
+  function nativeSave(url, shId, verId, n) {
+    try {
+      var A = window.AlbassamApp;
+      if (A && A.saveRecitation && url) A.saveRecitation(url, nativeName(shId, verId, n));
+    } catch (e) {}
+  }
+  function nativeSavedPath(shId, verId, n) {
+    try {
+      var A = window.AlbassamApp;
+      if (A && A.savedRecitation) return A.savedRecitation(nativeName(shId, verId, n)) || '';
+    } catch (e) {}
+    return '';
   }
 
   /* ---------- التحميل: من غير أي خطوة زيادة، على الكاش مباشرة ---------- */
@@ -309,7 +336,7 @@
     try { localStorage.setItem(DL_SURAH_KEY, JSON.stringify(a)); } catch (e) {}
   }
 
-  function dlAyahs(ver, sn, label, btn) {
+  function dlAyahs(ver, sn, label, btn, shId) {
     var ui = dlUi(btn, label);
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     var dir = AYAH_DIR[ver.id], s = D.surahs[sn - 1], urls = [];
@@ -336,6 +363,8 @@
     }).then(function () {
       ui.done();
       dlMarkSurah(ver.id, sn, true);
+      /* نخلي التطبيق ينزّل ملف السورة الكامل كمان عشان يشتغل في الخلفية */
+      try { if (ver.server && shId) nativeSave(ver.server + pad3(sn) + '.mp3', shId, ver.id, sn); } catch (e) {}
       if (btn) btn.remove();
       toast('السورة اتحمّلت وبقت تشتغل من غير نت');
     }).catch(function () {
@@ -344,7 +373,7 @@
     });
   }
 
-  function dlSave(url, label, btn) {
+  function dlSave(url, label, btn, shId, verId, n) {
     var ui = dlUi(btn, label);
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     dlOpen().then(function (cache) {
@@ -358,6 +387,7 @@
     }).then(function () {
       ui.done();
       dlMark(url, true);
+      try { if (shId) nativeSave(url, shId, verId, n); } catch (e) {}
       if (btn) btn.remove();
       toast('السورة اتحمّلت وبقت تشتغل من غير نت');
     }).catch(function () {
@@ -475,12 +505,12 @@
         if (isItems(ver)) {
           var ri = +this.getAttribute('data-i');
           if (act === 'play') playAt(sh, ver, ri);
-          else dlSave(ver.list[ri].url, ver.list[ri].title, this);
+          else dlSave(ver.list[ri].url, ver.list[ri].title, this, sh.id, ver.id, ver.list[ri].n);
         } else {
           var sn = +this.getAttribute('data-n'), surah = D.surahs[sn - 1];
           if (act === 'play') playAt(sh, ver, ver.list.indexOf(sn));
-          else if (AYAH_DIR[ver.id]) dlAyahs(ver, sn, sh.name + ' - ' + surah.name, this);
-          else dlSave(ver.server + pad3(sn) + '.mp3', sh.name + ' - ' + surah.name, this);
+          else if (AYAH_DIR[ver.id]) dlAyahs(ver, sn, sh.name + ' - ' + surah.name, this, sh.id);
+          else dlSave(ver.server + pad3(sn) + '.mp3', sh.name + ' - ' + surah.name, this, sh.id, ver.id, sn);
         }
       });
     }
