@@ -294,6 +294,7 @@
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
     var seek = full.querySelector('.bfp-seek');
     seek.addEventListener('click', function (e) {
+      if (nativeOn) return;   /* المشغل الأصلي مش بيقبل تقديم/تأخير من غير دعم في الجسر */
       var r = seek.getBoundingClientRect();
       var ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       if (ayahMode()) { ayahSeek(ratio); return; }
@@ -315,6 +316,16 @@
     var icon = playing() ? ICON_PAUSE : ICON_PLAY;
     if (fPlay) fPlay.innerHTML = icon;
     if (mini) mini.querySelector('.bp-toggle').innerHTML = icon;
+    if (nativeOn) {
+      /* الوضع الأصلي: العدّاد من عندنا، والمدة من ملف mp3quran */
+      var nd = nativeDur, nc = nativeSecs();
+      var np = nd ? Math.min(100, (nc / nd) * 100) : 0;
+      if (fFill) fFill.style.width = np + '%';
+      if (fCur) fCur.textContent = fmt(nc);
+      if (fRem) fRem.textContent = '-' + (nd ? fmt(Math.max(0, nd - nc)) : '--:--');
+      if (mini) { var nmp = mini.querySelector('.bp-progress span'); if (nmp) nmp.style.width = np + '%'; }
+      return;
+    }
     if (ayahMode()) return;                     /* التقدم في وضع الآيات بيتحدث في التيك */
     var d = audio.duration, c = audio.currentTime;
     var pct = d && isFinite(d) ? Math.min(100, (c / d) * 100) : 0;
@@ -488,6 +499,8 @@
   var NATIVE = !!(window.AlbassamApp && typeof window.AlbassamApp.mediaPlay === 'function');
   var nativeOn = false, nativePlaying = false, nativeTimer = null;
   var nativeStart = 0, nativeDur = 0, nativePausedAt = 0;
+  /* عدّاد وقت محلي لوضع المشغل الأصلي (الجسر مش بيقول موضع التشغيل) */
+  var nativeElapsed = 0, nativeRunStart = 0, nativeUiTimer = null;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -516,12 +529,16 @@
       nativeErr = 0;
       if (nativePausedAt) { nativeStart += Date.now() - nativePausedAt; nativePausedAt = 0; }
       nativePlaying = true;
-      if (nativeDur && Date.now() - nativeStart > nativeDur * 1000 + 5000) {
+      nativeMarkPlay();
+      nativeSavePos();
+      if (nativeDur && nativeSecs() > nativeDur + 5) {
         /* السورة خلصت فعلاً — أوقف الأصلي قبل ما الخدمة تنتقل للراديو */
         nativeOff(); nativePlaying = false; paint(); return;
       }
     } else if (st === 4) {
       nativePlaying = false;
+      nativeMarkPause();
+      nativeSavePos();
       if (!nativePausedAt) nativePausedAt = Date.now();
     } else if (st === 3) {
       /* الخدمة بتحاول لوحدها — بنستنى ~18 ثانية قبل ما نتدخل */
@@ -537,13 +554,45 @@
   /* بعد إعادة تحميل الصفحة: نتبنّى المشغل الأصلي لو لسه شغال، من غير ما نعيد التشغيل */
   function adoptNative(track) {
     if (!track) return false;
+    var saved = nativeReadPos();
     current = track;
     nativeOn = true; nativePlaying = true;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0; nativeErr = 0;
+    nativeElapsed = (saved && (!track.key || saved.key === track.key)) ? saved.elapsed : 0;
+    nativeRunStart = Date.now();
+    if (saved && saved.dur) nativeDur = saved.dur;
+    if (!nativeDur) probeDuration(track.url, function (d) { if (nativeOn) { nativeDur = d; paint(); } });
+    nativeUiOn();
     paintTrack(); paint();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
     return true;
   }
+  function nativeSecs() {
+    var ms = nativeElapsed + (nativeRunStart ? (Date.now() - nativeRunStart) : 0);
+    return Math.max(0, ms / 1000);
+  }
+  function nativeMarkPlay() { if (!nativeRunStart) nativeRunStart = Date.now(); }
+  function nativeMarkPause() { if (nativeRunStart) { nativeElapsed += Date.now() - nativeRunStart; nativeRunStart = 0; } }
+  function nativeSavePos() {
+    if (!nativeOn || !current) return;
+    try {
+      localStorage.setItem('bsm_native_pos', JSON.stringify({ key: current.key, url: current.url, elapsed: nativeSecs() * 1000, at: Date.now(), playing: !!nativeRunStart, dur: nativeDur }));
+    } catch (e) {}
+  }
+  function nativeReadPos() {
+    try {
+      var p = JSON.parse(localStorage.getItem('bsm_native_pos') || 'null');
+      if (!p || !p.key) return null;
+      var el = p.elapsed + (p.playing ? Math.max(0, Date.now() - p.at) : 0);
+      return { key: p.key, elapsed: el, dur: p.dur || 0 };
+    } catch (e) { return null; }
+  }
+  function nativeUiOn() {
+    if (nativeUiTimer) return;
+    nativeUiTimer = setInterval(function () { if (nativeOn) paint(); }, 500);
+  }
+  function nativeUiOff() { if (nativeUiTimer) { clearInterval(nativeUiTimer); nativeUiTimer = null; } }
+
   function nativeFallback() {
     var t = current;
     nativeOn = false; nativePlaying = false;
@@ -577,6 +626,8 @@
     } catch (e) {}
     nativePlaying = true;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
+    nativeElapsed = 0; nativeRunStart = Date.now();
+    nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
     probeDuration(track.url, function (d) { if (nativeOn) nativeDur = d; });
@@ -598,6 +649,7 @@
   }
   function nativeOff() {
     if (!nativeOn) return;
+    nativeMarkPause(); nativeSavePos(); nativeUiOff();
     /* الإغلاق بيوقف المشغل الأصلي ويشيل الإشعار (مش مجرد pause) */
     try {
       if (window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop();
@@ -641,9 +693,11 @@
     var i = (current.index == null ? 0 : current.index) + dir;
     if (i < 0) i = current.list.length - 1;
     if (i >= current.list.length) i = 0;
-    killOthers();
     var t = current.list[i];
-    current = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i, photo: t.photo };
+    var nt = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i, photo: t.photo };
+    if (nativeOn && window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation && playNative(nt)) { return; }
+    killOthers();
+    current = nt;
     playUrl(t.url, function () { audio.play().catch(function () {}); });
     paintTrack(); paint();
   }
@@ -665,6 +719,7 @@
 
   function stop() {
     nativeOff();
+    try { localStorage.removeItem('bsm_native_pos'); } catch (e) {}
     audio.pause();
     try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
     wantPlay = false;
@@ -702,6 +757,9 @@
       if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
     }
   });
+
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') nativeSavePos(); });
+  window.addEventListener('pagehide', nativeSavePos);
 
   msInit();
 
