@@ -1017,7 +1017,16 @@
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
     beginPending();
-    try { window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || ''); } catch (e) {}
+    /* 1.6.6: تحقق من الحجم قبل التشغيل — ملف ناقص مايتشغّلش، ونكمّل بث */
+    var started = true;
+    try {
+      if (window.AlbassamApp.playLocalChecked) {
+        started = window.AlbassamApp.playLocalChecked(path, nativeTitle(track), track.subtitle || '', track.expectedSize || 0) !== false;
+      } else {
+        window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || '');
+      }
+    } catch (e) { started = true; }
+    if (!started) { nativeOn = false; nativePlaying = false; if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; } return false; }
     nativeLocalPath = path;
     smPos = -1; smAt = Date.now(); startSmooth();
     nativeUiOn();
