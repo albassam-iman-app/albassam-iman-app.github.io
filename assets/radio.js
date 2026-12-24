@@ -29,7 +29,15 @@
   /* 1.6.7: الراديو بياخد الصوت لوحده — نقفل مشغل التلاوة (الأصلي أو بتاع الصفحة) قبل ما نبدأ.
      من غير ده، المشغل الأصلي بيفضل ماسك audio focus والصوت بيطلع ساكت في الـWebView. */
   function releaseOthers() {
-    try { if (window.BassamPlayer && window.BassamPlayer.isPlaying && window.BassamPlayer.isPlaying()) window.BassamPlayer.stop(); } catch (e) {}
+    /* 1.6.8: لازم نقفل المشغل بالكامل (مش بس لو ظاهر إنه شغال)، لأن مؤقتات المشغل
+       الأصلي بتفضل تعيد المحاولة وتاخد audio focus تاني — والراديو بيطلع ساكت.
+       BassamPlayer.stop() بيصفّر الحالة ومؤقتات الخدمة، وبعدها mediaStop للتأكيد. */
+    try {
+      var P = window.BassamPlayer;
+      if (P && (P.isNative && P.isNative() || P.isOpen && P.isOpen() || P.isPlaying && P.isPlaying())) {
+        if (P.stop) P.stop();
+      }
+    } catch (e) {}
     try { if (window.AlbassamApp && window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop(); } catch (e) {}
   }
 
@@ -295,6 +303,17 @@
   }
 
   /* عشان مشغل التلاوة يقدر يوقف الراديو لما يبدأ هو (مش صوتين مع بعض) */
+  /* ضمانة إضافية: أي ضغطة على زرار التشغيل بتقفل المشغل التاني، حتى لو الربط المباشر اتوه */
+  try {
+    document.addEventListener('click', function (e) {
+      var t = e && e.target;
+      while (t && t !== document) {
+        if (t.className && ('' + t.className).indexOf('rd-play') >= 0) { releaseOthers(); return; }
+        t = t.parentNode;
+      }
+    }, true);
+  } catch (e) {}
+
   window.BsmRadioStop = function () { try { pause(); } catch (e) {} };
   window.BsmRadioPlaying = function () { return state === 'playing' || state === 'loading'; };
 
