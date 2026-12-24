@@ -39,8 +39,18 @@
     } catch (e) {}
   }
 
+  /* الإشعارات الأصلية بقت متبرمجة فعلًا؟ (1.6.2+: prayerStatus.armed)
+     لو لسه مش متبرمجة، منسيبش المستخدم من غير إشعارات — بنسيب إشعارات المتصفح شغالة كخطة احتياطية. */
+  function nativeArmed() {
+    try {
+      if (!window.AlbassamApp || !window.AlbassamApp.prayerStatus) return -1;
+      var j = JSON.parse(window.AlbassamApp.prayerStatus() || 'null');
+      return (j && typeof j.armed === 'number') ? j.armed : -1;
+    } catch (e) { return -1; }
+  }
+
   function supported() {
-    if (inApp()) return false;
+    if (inApp() && nativeArmed() > 0) return false;
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     var sa = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (ios && !sa) return false;
@@ -86,7 +96,7 @@
     }
   }
 
-  if (inApp()) dropWebPush();
+  if (inApp() && nativeArmed() > 0) dropWebPush();
   setInterval(tick, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   window.addEventListener('load', function () { setTimeout(tick, 2500); });
