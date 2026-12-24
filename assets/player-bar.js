@@ -47,12 +47,24 @@
     return ctx;
   }
 
+  var dlCacheP = null;
+  function netBuf(url) {
+    return fetch(url, { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error('bad'); return r.arrayBuffer(); });
+  }
+  function dlBuf(url) {
+    if (!(window.caches && caches.open)) return netBuf(url);
+    if (!dlCacheP) dlCacheP = caches.open(DL_CACHE);
+    return dlCacheP.then(function (c) { return c.match(url); }).then(function (hit) {
+      return hit ? hit.arrayBuffer() : netBuf(url);
+    }).catch(function () { return netBuf(url); });
+  }
+
   function getBuf(i) {
     if (bufCache[i]) return Promise.resolve(bufCache[i]);
     var a = current.ayahs[i];
     if (!a) return Promise.resolve(null);
-    return fetch(a.url, { mode: 'cors' })
-      .then(function (r) { if (!r.ok) throw new Error('bad'); return r.arrayBuffer(); })
+    return dlBuf(a.url)
+      .then(function (ab) { return ab; })
       .then(function (ab) {
         var c = ac();
         if (!c) return null;
@@ -370,6 +382,34 @@
     }
   }
 
+
+  /* السورة اللي متحمّلة بتتشغل من الكاش مباشرة (من غير نت) */
+  var DL_CACHE = 'bsm-rec-dl-v1', DL_IDX = 'bsm_dl_index', lastObj = '';
+  function dlHas(url) {
+    try { var a = JSON.parse(localStorage.getItem(DL_IDX) || '[]'); return (a || []).indexOf(url) !== -1; } catch (e) { return false; }
+  }
+  function playUrl(url, done) {
+    var fire = function () { try { if (done) done(); } catch (e) {} };
+    if (!dlHas(url) || !(window.caches && caches.open)) { audio.src = url; fire(); return; }
+    var settled = false;
+    var guard = setTimeout(function () { if (settled) return; settled = true; audio.src = url; fire(); }, 2500);
+    caches.open(DL_CACHE).then(function (c) { return c.match(url); }).then(function (hit) {
+      if (!hit) throw new Error('miss');
+      return hit.blob();
+    }).then(function (b) {
+      if (settled) return;
+      settled = true; clearTimeout(guard);
+      var u = URL.createObjectURL(b);
+      if (lastObj) { try { URL.revokeObjectURL(lastObj); } catch (e) {} }
+      lastObj = u;
+      audio.src = u; fire();
+    }).catch(function () {
+      if (settled) return;
+      settled = true; clearTimeout(guard);
+      audio.src = url; fire();
+    });
+  }
+
   function start(track) {
     killOthers();
     current = track;
@@ -378,9 +418,8 @@
       bufCache = {}; chain = []; chainEnd = 0;
       ayahPlay(0, 0);
     } else {
-      audio.src = track.url;
       paintTrack(); paint();
-      audio.play().catch(function () {});
+      playUrl(track.url, function () { audio.play().catch(function () {}); });
     }
     showFull();
   }
@@ -405,8 +444,7 @@
     killOthers();
     var t = current.list[i];
     current = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i, photo: t.photo };
-    audio.src = t.url;
-    audio.play().catch(function () {});
+    playUrl(t.url, function () { audio.play().catch(function () {}); });
     paintTrack(); paint();
   }
 

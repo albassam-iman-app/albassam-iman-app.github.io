@@ -85,7 +85,8 @@
     '31': '/assets/sheikhs/31.jpg', '74': '/assets/sheikhs/74.jpg',
     '112': '/assets/sheikhs/112.jpg', '54': '/assets/sheikhs/54.jpg', '9': '/assets/sheikhs/9.jpg',
     '102': '/assets/sheikhs/102.jpg', '92': '/assets/sheikhs/92.jpg', '62': '/assets/sheikhs/62.jpg',
-    '30': '/assets/sheikhs/30.jpg', '121': '/assets/sheikhs/121.jpg'
+    '30': '/assets/sheikhs/30.jpg', '121': '/assets/sheikhs/121.jpg',
+    '125': '/assets/sheikhs/125.jpg', '241': '/assets/sheikhs/241.jpg'
   };
   function avatarHtml(id, cls) {
     var src = PHOTO[id];
@@ -130,6 +131,12 @@
     });
   }
 
+  function ayahUrl(dir, sn, a) {
+    return (dir.indexOf('http') === 0)
+      ? (dir + '/' + pad3(sn) + '-' + pad3(a) + '.mp3')
+      : ('https://everyayah.com/data/' + dir + '/' + pad3(sn) + pad3(a) + '.mp3');
+  }
+
   function playAt(sh, ver, idx) {
     if (!window.BassamPlayer) { toast('المشغل مش جاهز، جرّب تاني'); return; }
     var list = trackList(sh, ver);
@@ -139,11 +146,8 @@
     if (dir) {
       var sn = ver.list[idx];
       var s = D.surahs[sn - 1];
-      var ayahs = [], abs = dir.indexOf('http') === 0;
-      for (var a = 1; a <= s.ayahs; a++) {
-        var u = abs ? (dir + '/' + pad3(sn) + '-' + pad3(a) + '.mp3') : ('https://everyayah.com/data/' + dir + '/' + pad3(sn) + pad3(a) + '.mp3');
-        ayahs.push({ n: a, text: '', url: u });
-      }
+      var ayahs = [];
+      for (var a = 1; a <= s.ayahs; a++) ayahs.push({ n: a, text: '', url: ayahUrl(dir, sn, a) });
       t.ayahs = ayahs;
       t.url = ayahs[0].url;
       t.source = ver.src || 'EveryAyah';
@@ -158,7 +162,21 @@
     }
   }
 
-  /* عداد التحميل جوه دايرة الزرار نفسه */
+  /* ---------- التحميل: من غير أي خطوة زيادة، على الكاش مباشرة ---------- */
+  var DL_CACHE = 'bsm-rec-dl-v1', DL_IDX = 'bsm_dl_index';
+  function dlIndex() {
+    try { var a = JSON.parse(localStorage.getItem(DL_IDX) || '[]'); return (a && a.push) ? a : []; } catch (e) { return []; }
+  }
+  function dlHas(url) { return dlIndex().indexOf(url) !== -1; }
+  function dlMark(url, on) {
+    var a = dlIndex(), k = a.indexOf(url);
+    if (on && k === -1) a.push(url);
+    if (!on && k !== -1) a.splice(k, 1);
+    try { localStorage.setItem(DL_IDX, JSON.stringify(a)); } catch (e) {}
+  }
+  function dlOpen() { return (window.caches && caches.open) ? caches.open(DL_CACHE) : Promise.reject(new Error('no-cache')); }
+
+  /* النسبة في نص الدايرة اللي بتلف */
   function dlUi(btn, label) {
     if (!btn) return { progress: function () {}, done: function () {}, fail: function () {} };
     var CIRC = 2 * Math.PI * 15;
@@ -170,67 +188,164 @@
       '<circle class="rec-ring-fg" cx="18" cy="18" r="15" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + CIRC.toFixed(1) + '"></circle>' +
       '</svg><span class="rec-ring-num">0%</span>';
     var fg = btn.querySelector('.rec-ring-fg'), num = btn.querySelector('.rec-ring-num');
-    var lastPct = -1;
+    var shown = 0, target = 0, timer = 0, stopped = false;
+    function tick() {
+      timer = 0;
+      if (stopped) return;
+      if (shown < target) {
+        shown += Math.max(0.8, (target - shown) * 0.25);
+        if (shown > target) shown = target;
+      }
+      var pct = Math.floor(shown);
+      fg.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
+      num.textContent = pct + '%';
+      if (shown < target) timer = setTimeout(tick, 70);
+    }
     return {
       progress: function (got, total) {
         if (!total) return;
-        var pct = Math.min(100, Math.round((got / total) * 100));
-        if (pct === lastPct) return;
-        lastPct = pct;
-        fg.setAttribute('stroke-dashoffset', (CIRC * (1 - pct / 100)).toFixed(1));
-        num.textContent = pct + '%';
+        var p = Math.min(100, (got / total) * 100);
+        if (p > target) target = p;
+        if (!timer && !stopped) tick();
       },
       done: function () {
-        btn.classList.remove('dlring');
-        btn.classList.add('dldone');
-        btn.setAttribute('aria-label', 'اتحمّلت');
-        btn.innerHTML = ICON_CHECK;
-        setTimeout(function () {
-          btn.classList.remove('dldone');
-          btn.innerHTML = ICON_DL;
-          btn.setAttribute('aria-label', 'تحميل');
-        }, 2400);
+        stopped = true;
+        if (timer) { clearTimeout(timer); timer = 0; }
+        shown = 100; target = 100;
+        fg.setAttribute('stroke-dashoffset', '0');
+        num.textContent = '100%';
       },
       fail: function () {
+        stopped = true;
+        if (timer) { clearTimeout(timer); timer = 0; }
         btn.classList.remove('dlring');
         btn.classList.add('dlfail');
         btn.innerHTML = ICON_DL;
-        setTimeout(function () { btn.classList.remove('dlfail'); btn.innerHTML = ICON_DL; }, 2400);
+        setTimeout(function () { btn.classList.remove('dlfail'); }, 1600);
       }
     };
   }
 
-  function downloadUrl(url, label, btn) {
+  /* أجزاء بالتوازي للملف الكبير + كاش مباشرة من غير blob في النص */
+  var DL_CONC = 4, DL_MIN = 3 * 1024 * 1024;
+
+  function dlProbe(url) {
+    return fetch(url, { headers: { Range: 'bytes=0-0' } }).then(function (r) {
+      var cr = r.headers.get('content-range') || '', m = /\/(\d+)\s*$/.exec(cr);
+      try { if (r.body && r.body.cancel) r.body.cancel(); } catch (e) {}
+      if (r.status === 206 && m) return { size: +m[1] };
+      return { size: +(r.headers.get('content-length') || 0) };
+    }).catch(function () { return { size: 0 }; });
+  }
+
+  function dlCounted(resp, ui) {
+    var total = +(resp.headers.get('content-length') || 0), got = 0;
+    if (!resp.body || !window.TransformStream) { ui.progress(1, 1); return resp; }
+    var ts = new TransformStream({
+      transform: function (chunk, ctrl) { got += chunk.byteLength; ui.progress(got, total); ctrl.enqueue(chunk); }
+    });
+    return new Response(resp.body.pipeThrough(ts), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+  }
+
+  function dlRanged(url, size, ui) {
+    var n = Math.min(DL_CONC, Math.max(2, Math.ceil(size / (6 * 1024 * 1024))));
+    var part = Math.ceil(size / n), got = 0, readers = [];
+    for (var i = 0; i < n; i++) {
+      (function (s, e) {
+        readers.push(fetch(url, { headers: { Range: 'bytes=' + s + '-' + e } }).then(function (r) {
+          if (r.status !== 206 || !r.body) throw new Error('range');
+          return r.body.getReader();
+        }));
+      })(i * part, Math.min(size - 1, (i + 1) * part - 1));
+    }
+    var k = 0, cur = null;
+    return new ReadableStream({
+      pull: function (ctrl) {
+        function step() {
+          if (!cur) {
+            if (k >= readers.length) { ctrl.close(); return; }
+            return readers[k].then(function (rd) { cur = rd; return step(); });
+          }
+          return cur.read().then(function (res) {
+            if (res.done) { k++; cur = null; return step(); }
+            got += res.value.byteLength;
+            ui.progress(got, size);
+            ctrl.enqueue(res.value);
+          });
+        }
+        return step();
+      }
+    });
+  }
+
+
+  /* تحميل السورة كاملة (كل الآيات على الكاش) عشان تشتغل من غير نت */
+  var DL_SURAH_KEY = 'bsm_dl_surahs';
+  function dlSurahsIdx() {
+    try { var a = JSON.parse(localStorage.getItem(DL_SURAH_KEY) || '[]'); return (a && a.push) ? a : []; } catch (e) { return []; }
+  }
+  function dlHasSurah(vid, sn) { return dlSurahsIdx().indexOf(vid + ':' + sn) !== -1; }
+  function dlMarkSurah(vid, sn, on) {
+    var a = dlSurahsIdx(), k = a.indexOf(vid + ':' + sn);
+    if (on && k === -1) a.push(vid + ':' + sn);
+    if (!on && k !== -1) a.splice(k, 1);
+    try { localStorage.setItem(DL_SURAH_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+
+  function dlAyahs(ver, sn, label, btn) {
     var ui = dlUi(btn, label);
-    var got = 0;
-    fetch(url).then(function (r) {
-      if (!r.ok) throw new Error('bad');
-      var total = +(r.headers.get('content-length') || 0);
-      if (!r.body || !r.body.getReader) return r.blob();
-      var reader = r.body.getReader(), chunks = [];
-      function step() {
-        return reader.read().then(function (res) {
-          if (res.done) return new Blob(chunks, { type: 'audio/mpeg' });
-          chunks.push(res.value);
-          got += res.value.length;
-          ui.progress(got, total);
-          return step();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    var dir = AYAH_DIR[ver.id], s = D.surahs[sn - 1], urls = [];
+    for (var a = 1; a <= s.ayahs; a++) urls.push(ayahUrl(dir, sn, a));
+    dlOpen().then(function (cache) {
+      var done = 0, i = 0, CONC = 8;
+      function worker() {
+        if (i >= urls.length) return Promise.resolve();
+        var u = urls[i++];
+        return cache.match(u).then(function (hit) {
+          if (hit) return null;
+          return fetch(u, { mode: 'cors' }).then(function (r) {
+            if (!r.ok) throw new Error('bad');
+            return cache.put(u, r);
+          });
+        }).then(function () {
+          done++; ui.progress(done, urls.length);
+          return worker();
         });
       }
-      return step();
-    }).then(function (b) {
-      ui.progress(got, got); ui.done();
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = label + '.mp3';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      var ws = [];
+      for (var k = 0; k < CONC; k++) ws.push(worker());
+      return Promise.all(ws);
+    }).then(function () {
+      ui.done();
+      dlMarkSurah(ver.id, sn, true);
+      if (btn) btn.remove();
+      toast('السورة اتحمّلت وبقت تشتغل من غير نت');
     }).catch(function () {
       ui.fail();
-      window.open(url, '_blank');
-      toast('افتح الصفحة اللي ظهرت واحفظ السورة');
+      toast('التحميل فشل، جرّب تاني');
+    });
+  }
+
+  function dlSave(url, label, btn) {
+    var ui = dlUi(btn, label);
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    dlOpen().then(function (cache) {
+      return cache.match(url).then(function (hit) {
+        if (hit) return true;
+        return fetch(url).then(function (r) {
+          if (!r.ok) throw new Error('bad');
+          return cache.put(url, dlCounted(r, ui));
+        });
+      });
+    }).then(function () {
+      ui.done();
+      dlMark(url, true);
+      if (btn) btn.remove();
+      toast('السورة اتحمّلت وبقت تشتغل من غير نت');
+    }).catch(function () {
+      ui.fail();
+      toast('التحميل فشل، جرّب تاني');
     });
   }
 
@@ -251,6 +366,12 @@
     html += '</div>';
     bodyEl.innerHTML = html;
     bodyEl.scrollTop = 0;
+    dlOpen().then(function (c) {
+      var idx = dlIndex(), gone = false;
+      return Promise.all(idx.map(function (u) {
+        return c.match(u).then(function (h) { if (!h) { dlMark(u, false); gone = true; } });
+      })).then(function () { if (gone) renderSurahs(sh, ver.id); });
+    }).catch(function () {});
     var items = bodyEl.querySelectorAll('.rec-sheikh');
     for (var k = 0; k < items.length; k++) {
       items[k].addEventListener('click', function () {
@@ -291,26 +412,32 @@
     var html = renderTabs(sh, ver.id) + (isItems(ver) ? '' : '<div class="rec-search"><input type="search" id="rec-q-surah" placeholder="ابحث باسم السورة أو رقمها" autocomplete="off" /></div>') + '<div class="rec-list">';
     if (isItems(ver)) {
       for (var r = 0; r < ver.list.length; r++) {
-        var it = ver.list[r];
+        var it = ver.list[r], itu = it.url;
         html += '<div class="bassam-card rec-surah" data-name="' + norm(it.title) + '" data-num="' + it.n + '">' +
           '<div class="rec-snum rare">' + ICON_STAR + '</div>' +
           '<div class="rec-sbody"><div class="rec-sname">' + it.title + '</div><div class="rec-smeta">' + it.note + (it.dur ? ' • ' + it.dur : '') + '</div></div>' +
-          '<div class="rec-sbtns">' + (ver.noFile ? '' : '<button class="rec-sbtn dl" data-i="' + r + '" data-act="dl" aria-label="تحميل">' + ICON_DL + '</button>') +
+          '<div class="rec-sbtns">' + ((ver.noFile || dlHas(itu)) ? '' : '<button class="rec-sbtn dl" data-i="' + r + '" data-act="dl" aria-label="تحميل">' + ICON_DL + '</button>') +
           '<button class="rec-sbtn play" data-i="' + r + '" data-act="play" aria-label="تشغيل">' + ICON_PLAY + '</button></div></div>';
       }
     } else {
       for (var n = 0; n < ver.list.length; n++) {
-        var num = ver.list[n], s = D.surahs[num - 1];
+        var num = ver.list[n], s = D.surahs[num - 1], su = ver.server + pad3(num) + '.mp3';
         html += '<div class="bassam-card rec-surah" data-name="' + norm(s.name) + '" data-num="' + num + '">' +
           '<div class="rec-snum">' + ar(num) + '</div>' +
           '<div class="rec-sbody"><div class="rec-sname">' + s.name + '</div><div class="rec-smeta">' + ar(s.ayahs) + ' آية • ' + s.type + '</div></div>' +
-          '<div class="rec-sbtns">' + (ver.noFile ? '' : '<button class="rec-sbtn dl" data-n="' + num + '" data-act="dl" aria-label="تحميل">' + ICON_DL + '</button>') +
+          '<div class="rec-sbtns">' + ((ver.noFile || dlHas(su) || (AYAH_DIR[ver.id] && dlHasSurah(ver.id, num))) ? '' : '<button class="rec-sbtn dl" data-n="' + num + '" data-act="dl" aria-label="تحميل">' + ICON_DL + '</button>') +
           '<button class="rec-sbtn play" data-n="' + num + '" data-act="play" aria-label="تشغيل">' + ICON_PLAY + '</button></div></div>';
       }
     }
     html += '</div>' + (isItems(ver) ? '' : '<div class="rec-empty" style="display:none">مفيش سورة بالاسم أو الرقم ده</div>');
     bodyEl.innerHTML = html;
     bodyEl.scrollTop = 0;
+    dlOpen().then(function (c) {
+      var idx = dlIndex(), gone = false;
+      return Promise.all(idx.map(function (u) {
+        return c.match(u).then(function (h) { if (!h) { dlMark(u, false); gone = true; } });
+      })).then(function () { if (gone) renderSurahs(sh, ver.id); });
+    }).catch(function () {});
     bindTabs(sh);
     var qs2 = bodyEl.querySelector('#rec-q-surah');
     if (qs2) qs2.addEventListener('input', function () {
@@ -330,11 +457,12 @@
         if (isItems(ver)) {
           var ri = +this.getAttribute('data-i');
           if (act === 'play') playAt(sh, ver, ri);
-          else downloadUrl(ver.list[ri].url, ver.list[ri].title, this);
+          else dlSave(ver.list[ri].url, ver.list[ri].title, this);
         } else {
           var sn = +this.getAttribute('data-n'), surah = D.surahs[sn - 1];
           if (act === 'play') playAt(sh, ver, ver.list.indexOf(sn));
-          else downloadUrl(ver.server + pad3(sn) + '.mp3', sh.name + ' - ' + surah.name, this);
+          else if (AYAH_DIR[ver.id]) dlAyahs(ver, sn, sh.name + ' - ' + surah.name, this);
+          else dlSave(ver.server + pad3(sn) + '.mp3', sh.name + ' - ' + surah.name, this);
         }
       });
     }
