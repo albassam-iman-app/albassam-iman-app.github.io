@@ -25,43 +25,6 @@
   var dry = 0;                // كام مرة لقينا الصوت واقف وهو المفروض شغال
   var lastPos = 0;            // آخر مكان وصل له الصوت
   var realPlay = false;       // المشغل نفسه بيرن، مش التطبيق شايل الصوت عنه
-  var nativeMode = false;     // 1.6.9: الإذاعة شغالة على المشغل الأصلي (صوت واحد مضمون + يكمّل بره التطبيق)
-
-  /* 1.6.7: الراديو بياخد الصوت لوحده — نقفل مشغل التلاوة (الأصلي أو بتاع الصفحة) قبل ما نبدأ.
-     من غير ده، المشغل الأصلي بيفضل ماسك audio focus والصوت بيطلع ساكت في الـWebView. */
-  /* 1.6.9: الإذاعة على المشغل الأصلي — نفس مسار الراديو في الخدمة (isRecitation=false) */
-  function nativeStateOf() { try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; } }
-  function nativePlayRadio() {
-    try {
-      var A = window.AlbassamApp;
-      if (!A || !A.mediaPlay) return false;
-      A.mediaPlay(SOURCES[0].url);
-      nativeMode = true;
-      return true;
-    } catch (e) { return false; }
-  }
-  function nativeRadioPlaying() {
-    try {
-      var j = JSON.parse(window.AlbassamApp.position() || 'null');
-      return !!(j && j.playing === 1);
-    } catch (e) { return false; }
-  }
-  function nativeRadioStop() {
-    try { if (window.AlbassamApp && window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop(); } catch (e) {}
-    nativeMode = false;
-  }
-
-  function releaseOthers() {
-    /* 1.6.8: لازم نقفل المشغل بالكامل (مش بس لو ظاهر إنه شغال)، لأن مؤقتات المشغل
-       الأصلي بتفضل تعيد المحاولة وتاخد audio focus تاني — والراديو بيطلع ساكت.
-       BassamPlayer.stop() بيصفّر الحالة ومؤقتات الخدمة، وبعدها mediaStop للتأكيد. */
-    try {
-      var P = window.BassamPlayer;
-      if (P && P.releaseForRadio) P.releaseForRadio();               /* mediaSession + الصفحة + الخدمة */
-      else if (P && P.stop && (P.isNative && P.isNative() || P.isOpen && P.isOpen() || P.isPlaying && P.isPlaying())) P.stop();
-    } catch (e) {}
-    try { if (window.AlbassamApp && window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop(); } catch (e) {}
-  }
 
   var CSS = '' +
     '#sec-radio{overflow-x:clip;max-width:100%}' +
@@ -186,7 +149,6 @@
     var my = ++attempt;
     if (i >= SOURCES.length) { destroyHls(); setState('error'); return; }
     var s = SOURCES[i];
-    releaseOthers();
     var m = ensureMedia();
     destroyHls();
     setState('loading');
@@ -296,28 +258,6 @@
   }
 
   function play() {
-    releaseOthers();
-    /* 1.6.9: نجرب المشغل الأصلي الأول — صوت واحد مضمون ويكمّل بره التطبيق */
-    if (nativePlayRadio()) {
-      setState('loading');
-      var tries = 0;
-      var t = setInterval(function () {
-        if (!nativeMode) { clearInterval(t); return; }
-        tries++;
-        if (nativeRadioPlaying() || nativeStateOf() === 2) {
-          clearInterval(t);
-          realPlay = false;
-          setState('playing');
-          return;
-        }
-        if (tries >= 3) {                 /* ٦ ثواني بدون تشغيل → نرجع للصفحة */
-          clearInterval(t);
-          nativeRadioStop();
-          startSource(si);
-        }
-      }, 2000);
-      return;
-    }
     var m = ensureMedia();
     meta();
     if (state === 'error') { startSource(0); return; }
@@ -337,7 +277,6 @@
 
   function pause() {
     clearWatch();
-    if (nativeMode) { nativeRadioStop(); setState('idle'); return; }
     if (media) { try { media.pause(); } catch (e) {} }
     setState('idle');
   }
@@ -346,24 +285,8 @@
     if (state === 'playing' || state === 'loading') pause(); else play();
   }
 
-  /* عشان مشغل التلاوة يقدر يوقف الراديو لما يبدأ هو (مش صوتين مع بعض) */
-  /* ضمانة إضافية: أي ضغطة على زرار التشغيل بتقفل المشغل التاني، حتى لو الربط المباشر اتوه */
-  try {
-    document.addEventListener('click', function (e) {
-      var t = e && e.target;
-      while (t && t !== document) {
-        if (t.className && ('' + t.className).indexOf('rd-play') >= 0) { releaseOthers(); return; }
-        t = t.parentNode;
-      }
-    }, true);
-  } catch (e) {}
-
-  window.BsmRadioStop = function () { try { pause(); } catch (e) {} };
-  window.BsmRadioPlaying = function () { return state === 'playing' || state === 'loading'; };
-
   window.BsmRadioRef = function (node) {
     if (!node) { el = null; return; }   // الصوت بيكمل شغال لو اتنقلت لقسم تاني
-    releaseOthers();                    /* 1.6.9: أول ما قسم الإذاعة يتفتح، المشغل التاني يقفل */
     el = node;
     frame();
     render();

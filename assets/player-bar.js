@@ -817,7 +817,7 @@
   /* صوت مؤقت من الصفحة (جوه التطبيق) لحد ما المشغل الأصلي يبدأ */
   function pageFallbackStart(track) {
     if (!track || !track.url || ayahMode()) return;
-    try { if (window.BsmRadioStop) window.BsmRadioStop(); } catch (e) {}   /* 1.6.7: مفيش صوتين مع بعض */
+
     if (pageAudioOn && preAudio && !preAudio.paused) return;
     try {
       if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} }
@@ -1215,17 +1215,6 @@
     playLocalNative: playLocalNative,
     adoptNative: adoptNative,
     isNative: function () { return nativeOn; },
-    /* 1.6.9: الراديو بياخد الصوت لوحده — نفضّي كل حاجة بتاعت المشغل (mediaSession + صوت الصفحة + الخدمة) */
-    releaseForRadio: function () {
-      try { msClear(); } catch (e) {}
-      try { if (preAudio) { preAudio.pause(); preAudio.src = ''; } } catch (e) {}
-      preAudio = null; pageAudioOn = false; pendingAt = 0; playStreak = 0;
-      try { if (nativeOn) nativeOff(); } catch (e) {}
-      try { if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; } } catch (e) {}
-      try { stopFastPoll(); } catch (e) {}
-      try { hideAll(); } catch (e) {}
-      try { paint(); } catch (e) {}
-    },
     open: function (track) { if (track) { current = track; paintTrack(); } showFull(); },
     expand: expand,
     collapse: function () { collapse(); },
