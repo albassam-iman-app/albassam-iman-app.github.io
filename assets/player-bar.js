@@ -466,13 +466,16 @@
   }
   function msInit() {
     if (!('mediaSession' in navigator)) return;
-    msAct('play', function () { if (!playing()) toggle(); });
-    msAct('pause', function () { if (playing()) toggle(); });
-    msAct('previoustrack', function () { step(-1); });
-    msAct('nexttrack', function () { step(1); });
-    msAct('seekbackward', function () { msSeekBy(-10); });
-    msAct('seekforward', function () { msSeekBy(10); });
-    msAct('stop', function () { stop(); });
+    /* لما التشغيل على المشغل الأصلي، كل أوامر الوسائط بتيجي من إشعار النظام مش من الصفحة —
+       أي أمر هنا ممكن يوقف التلاوة لما التطبيق يروح للخلفية، فبنتجاهله بالكامل. */
+    function nativeLock() { return nativeOn; }
+    msAct('play', function () { if (nativeLock()) return; if (!playing()) toggle(); });
+    msAct('pause', function () { if (nativeLock()) return; if (playing()) toggle(); });
+    msAct('previoustrack', function () { if (nativeLock()) return; step(-1); });
+    msAct('nexttrack', function () { if (nativeLock()) return; step(1); });
+    msAct('seekbackward', function () { if (nativeLock()) return; msSeekBy(-10); });
+    msAct('seekforward', function () { if (nativeLock()) return; msSeekBy(10); });
+    msAct('stop', function () { if (nativeLock()) return; stop(); });
     msAct('seekto', function (d) {
       if (ayahMode() || !d || typeof d.seekTime !== 'number') return;
       if (audio.duration && isFinite(audio.duration)) audio.currentTime = d.seekTime;
@@ -505,19 +508,41 @@
       a.src = url;
     } catch (e) {}
   }
+  var nativeErr = 0;
   function nativeSync() {
     if (!nativeOn) return;
     var st = nativeState();
-    if (st === 3) { nativeFallback(); return; }
-    nativePlaying = (st === 2);
-    if (nativePlaying && nativeDur && !nativePausedAt && Date.now() - nativeStart > nativeDur * 1000 + 3000) {
-      /* خلصت — أوقف الأصلي قبل ما ينتقل للراديو */
-      nativeOff();
+    if (st === 2) {
+      nativeErr = 0;
+      if (nativePausedAt) { nativeStart += Date.now() - nativePausedAt; nativePausedAt = 0; }
+      nativePlaying = true;
+      if (nativeDur && Date.now() - nativeStart > nativeDur * 1000 + 5000) {
+        /* السورة خلصت فعلاً — أوقف الأصلي قبل ما الخدمة تنتقل للراديو */
+        nativeOff(); nativePlaying = false; paint(); return;
+      }
+    } else if (st === 4) {
       nativePlaying = false;
-      paint();
-      return;
+      if (!nativePausedAt) nativePausedAt = Date.now();
+    } else if (st === 3) {
+      /* الخدمة بتحاول لوحدها — بنستنى ~18 ثانية قبل ما نتدخل */
+      nativeErr++;
+      if (nativeErr >= 9) { nativeFallback(); return; }
+    } else {
+      nativeErr = 0;
+      nativePlaying = false;
     }
     paint();
+  }
+
+  /* بعد إعادة تحميل الصفحة: نتبنّى المشغل الأصلي لو لسه شغال، من غير ما نعيد التشغيل */
+  function adoptNative(track) {
+    if (!track) return false;
+    current = track;
+    nativeOn = true; nativePlaying = true;
+    nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0; nativeErr = 0;
+    paintTrack(); paint();
+    if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
+    return true;
   }
   function nativeFallback() {
     var t = current;
@@ -552,6 +577,8 @@
     } catch (e) {}
     nativePlaying = true;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
+    msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
+
     probeDuration(track.url, function (d) { if (nativeOn) nativeDur = d; });
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
@@ -630,6 +657,8 @@
 
   function pause() {
     if (nativeOn) { if (nativePlaying) nativeToggle(); return; }
+    /* لو الأصلي شغال لكن واجهتنا مش عارفة، منعملش حاجة */
+    if (window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation && !nativeOn) return;
     if (ayahMode()) { ayahPause(); return; }
     audio.pause();
   }
@@ -680,6 +709,7 @@
     audio: audio,
     play: play,
     playNative: playNative,
+    adoptNative: adoptNative,
     isNative: function () { return nativeOn; },
     open: function (track) { if (track) { current = track; paintTrack(); } showFull(); },
     expand: expand,

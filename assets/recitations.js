@@ -556,11 +556,20 @@
         if (st.scroll && bodyEl) bodyEl.scrollTop = st.scroll;
       }
     }
-    if (st.track && window.BassamPlayer && window.BassamPlayer.play) {
+    /* استرجاع آخر تلاوة: من غير ما نعيد التشغيل أو نوقف حاجة شغالة.
+       لو المشغل الأصلي لسه شغال (التطبيق اتقفل واتفتح) بنتبنّاه زي ما هو. */
+    if (st.track && window.BassamPlayer) {
       try {
-        window.BassamPlayer.play(st.track);
-        setTimeout(function () { try { window.BassamPlayer.pause(); } catch (e) {} }, 350);
-        if (st.playerOpen === false && window.BassamPlayer.collapse) window.BassamPlayer.collapse();
+        var NA = window.AlbassamApp;
+        var playing = false;
+        try { playing = !!(NA && NA.mediaPlayRecitation && NA.nativeState && NA.nativeState() === 2); } catch (e) {}
+        if (playing && window.BassamPlayer.adoptNative) {
+          window.BassamPlayer.adoptNative(st.track);
+          if (st.playerOpen === false && window.BassamPlayer.collapse) window.BassamPlayer.collapse();
+        } else if (window.BassamPlayer.open) {
+          window.BassamPlayer.open(st.track);          /* يعرض الأغنية واقفة، من غير تشغيل */
+          if (st.playerOpen === false && window.BassamPlayer.collapse) window.BassamPlayer.collapse();
+        }
       } catch (e) {}
     }
   }
