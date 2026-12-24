@@ -111,9 +111,7 @@
 
   function ensureMedia() {
     if (media) return media;
-    var m = document.createElement('video');
-    m.setAttribute('playsinline', '');
-    m.setAttribute('webkit-playsinline', '');
+    var m = document.createElement('audio');   /* 1.7.3: عنصر صوت بدل فيديو — نفس الأحداث واللينكات */
     m.setAttribute('aria-hidden', 'true');
     m.preload = 'none';
     m.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;';
