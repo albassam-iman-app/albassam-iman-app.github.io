@@ -357,7 +357,21 @@
     document.documentElement.classList.remove('bsm-player-on');
   }
 
+  /* مفيش صوتين شغالين مع بعض */
+  function killOthers() {
+    audio.pause();
+    try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
+    wantPlay = false;
+    stopNodes();
+    var els = document.querySelectorAll('audio, video');
+    for (var i = 0; i < els.length; i++) {
+      if (els[i] === audio) continue;
+      try { els[i].pause(); } catch (e) {}
+    }
+  }
+
   function start(track) {
+    killOthers();
     current = track;
     if (ayahMode()) {
       textShown = true;
@@ -388,6 +402,7 @@
     var i = (current.index == null ? 0 : current.index) + dir;
     if (i < 0) i = current.list.length - 1;
     if (i >= current.list.length) i = 0;
+    killOthers();
     var t = current.list[i];
     current = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i, photo: t.photo };
     audio.src = t.url;
