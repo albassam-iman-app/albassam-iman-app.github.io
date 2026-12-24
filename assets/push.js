@@ -22,7 +22,25 @@
     s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
     var r = atob(s), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o;
   }
+  /* جوه تطبيق أندرويد: ممنوع أي إشعار ويب من المتصفح — التذكيرات كلها إشعارات أصلية من التطبيق */
+  function inApp() {
+    try { return !!(window.AlbassamApp && window.AlbassamApp.showNotification); } catch (e) { return false; }
+  }
+  function dropWebPush() {
+    try {
+      navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription();
+      }).then(function (sub) {
+        if (!sub) return null;
+        var ep = sub.endpoint;
+        return post('/unsubscribe', { endpoint: ep }).then(function () { return sub.unsubscribe(); });
+      }).catch(function () {});
+      save({ on: false });
+    } catch (e) {}
+  }
+
   function supported() {
+    if (inApp()) return false;
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     var sa = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (ios && !sa) return false;
@@ -68,6 +86,7 @@
     }
   }
 
+  if (inApp()) dropWebPush();
   setInterval(tick, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   window.addEventListener('load', function () { setTimeout(tick, 2500); });
