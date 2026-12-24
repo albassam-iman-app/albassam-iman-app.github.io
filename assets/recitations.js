@@ -150,9 +150,10 @@
     var canNative = !!(NA && typeof NA.mediaPlayRecitation === 'function');
     /* 1.5.4+: كل الشيوخ بتتشغّل كملف السورة الكامل على المشغل الأصلي (يكمّل والتلفون مقفول).
        الاستثناء الوحيد: محمّل + مفيش نت → بنشغّله جوه الصفحة من الكاش. */
+    /* المحلي الأول دايمًا: لو السورة محمّلة تتشغّل من الكاش فورًا (بدون نت وبدون انتظار)،
+       حتى لو فيه نت وحتى لو المشغل الأصلي متاح. التحميل للمش محمّل بس. */
     var cached = dlHas(t.url) || (AYAH_DIR[ver.id] && dlHasSurah && dlHasSurah(ver.id, ver.list[idx]));
-    var offline = (navigator.onLine === false);
-    if (window.BSM_NATIVE_REC !== false && canNative && !(offline && cached) && window.BassamPlayer.playNative) {
+    if (window.BSM_NATIVE_REC !== false && canNative && !cached && window.BassamPlayer.playNative) {
       t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
       if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
       if (window.BassamPlayer.playNative(t)) return;
