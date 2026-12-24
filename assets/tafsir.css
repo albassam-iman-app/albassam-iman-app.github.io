@@ -1,0 +1,179 @@
+/* البسّام — التفسير (زر الآية + الشيت) */
+
+html.bsm-tafsir-lock{overflow:hidden}
+
+/* الزر الصغير اللي بيظهر جنب رقم الآية المختارة */
+.bsm-tafsir-chip{
+  position:fixed;
+  z-index:3000;
+  display:none;
+  align-items:center;
+  gap:3px;
+  font-family:Tajawal,sans-serif;
+  font-size:10.5px;
+  font-weight:700;
+  line-height:1;
+  padding:5px 9px;
+  color:var(--primary);
+  background:var(--card);
+  border:1px solid var(--accent);
+  border-radius:999px;
+  box-shadow:0 4px 16px rgba(13,92,74,.28);
+  cursor:pointer;
+  white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+  transition:opacity .15s ease;
+}
+.bsm-tafsir-chip.on{display:inline-flex}
+.bsm-tafsir-chip:active{transform:scale(.96)}
+[data-theme=dark] .bsm-tafsir-chip{
+  color:var(--accent);
+  background:var(--bg-soft);
+  border-color:var(--accent);
+  box-shadow:0 4px 18px rgba(0,0,0,.55);
+}
+
+/* الشيت */
+.bsm-tafsir-overlay{
+  position:fixed;
+  inset:0;
+  z-index:5000;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  background:rgba(8,20,16,0);
+  pointer-events:none;
+  transition:background .25s ease;
+}
+.bsm-tafsir-overlay.open{
+  background:rgba(8,20,16,.55);
+  pointer-events:auto;
+}
+
+.bsm-tafsir-sheet{
+  width:100%;
+  max-width:560px;
+  max-height:86vh;
+  display:flex;
+  flex-direction:column;
+  background:var(--card);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-bottom:0;
+  border-radius:22px 22px 0 0;
+  box-shadow:0 -12px 44px rgba(0,0,0,.28);
+  transform:translateY(102%);
+  transition:transform .3s cubic-bezier(.2,.8,.3,1);
+  padding-bottom:calc(10px + env(safe-area-inset-bottom));
+}
+.bsm-tafsir-overlay.open .bsm-tafsir-sheet{transform:translateY(0)}
+[data-theme=dark] .bsm-tafsir-sheet{box-shadow:0 -12px 44px rgba(0,0,0,.7)}
+
+.bsm-tafsir-grip{
+  width:44px;
+  height:4px;
+  border-radius:999px;
+  background:var(--border);
+  margin:9px auto 2px;
+  flex:0 0 auto;
+}
+
+.bsm-tafsir-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:6px 16px 8px;
+  flex:0 0 auto;
+}
+.bsm-tafsir-title{
+  font-family:Tajawal,sans-serif;
+  font-size:14px;
+  font-weight:700;
+  color:var(--primary);
+}
+[data-theme=dark] .bsm-tafsir-title{color:var(--accent)}
+
+.bsm-tafsir-close{
+  width:32px;
+  height:32px;
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:14px;
+  line-height:1;
+  color:var(--text-soft);
+  background:var(--bg-soft);
+  border:1px solid var(--border);
+  border-radius:50%;
+  cursor:pointer;
+}
+
+.bsm-tafsir-scroll{
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  padding:0 16px 4px;
+  flex:1 1 auto;
+  min-height:0;
+}
+
+.bsm-tafsir-ayah{
+  font-family:'Amiri Quran','Scheherazade New',serif;
+  font-size:19px;
+  line-height:2.1;
+  text-align:center;
+  color:var(--text);
+  background:var(--bg-soft);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:12px 12px 10px;
+  margin-bottom:12px;
+}
+.bsm-tafsir-ayah:empty{display:none}
+
+.bsm-tafsir-body{
+  font-family:Tajawal,sans-serif;
+  font-size:15px;
+  line-height:1.95;
+  white-space:pre-wrap;
+  word-break:break-word;
+  color:var(--text);
+}
+.bsm-tafsir-loading,
+.bsm-tafsir-err{color:var(--text-soft);font-size:13.5px}
+
+.bsm-tafsir-src{
+  font-family:Tajawal,sans-serif;
+  font-size:11.5px;
+  line-height:1.7;
+  color:var(--text-soft);
+  border-top:1px dashed var(--border);
+  margin-top:12px;
+  padding-top:8px;
+}
+.bsm-tafsir-src:empty{display:none;border:0;margin:0;padding:0}
+
+.bsm-tafsir-foot{
+  flex:0 0 auto;
+  padding:10px 16px 4px;
+  border-top:1px solid var(--border);
+  background:var(--card);
+}
+.bsm-tafsir-full{
+  width:100%;
+  padding:12px;
+  font-family:Tajawal,sans-serif;
+  font-size:14px;
+  font-weight:700;
+  color:#fff;
+  background:var(--primary);
+  border:0;
+  border-radius:14px;
+  cursor:pointer;
+}
+.bsm-tafsir-full:active{opacity:.88}
+[data-theme=dark] .bsm-tafsir-full{
+  color:#08211a;
+  background:var(--primary);
+}
