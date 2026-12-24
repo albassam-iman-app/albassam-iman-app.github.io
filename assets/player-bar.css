@@ -1,5 +1,5 @@
 /* شريط تشغيل مشترك — فوق شريط التابات */
-#bsm-player-bar{position:fixed;left:12px;right:12px;bottom:70px;z-index:160;max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-lg);overflow:hidden;transform:translateY(150%);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease}
+#bsm-player-bar{position:fixed;left:12px;right:12px;bottom:70px;z-index:400;max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-lg);overflow:hidden;transform:translateY(150%);opacity:0;pointer-events:none;transition:transform .28s ease,opacity .28s ease}
 #bsm-player-bar.on{transform:translateY(0);opacity:1;pointer-events:auto}
 #bsm-player-bar .bp-progress{height:3px;background:var(--bg-soft)}
 #bsm-player-bar .bp-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .25s linear}
