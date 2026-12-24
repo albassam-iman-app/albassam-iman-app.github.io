@@ -398,6 +398,7 @@
     else playStreak = 0;
     if (pendingAt && playStreak && Date.now() - playStreak >= 1000) {
       pendingAt = 0; playStreak = 0; btnError = false; retryGap = 4000; stopFastPoll();
+      if (pageAudioOn) handoffPage();
     }
   }
   function startFastPoll() {
@@ -774,7 +775,7 @@
       if (typeof j.playing === 'number') {
         nativePlaying = (j.playing === 1);
         confirmPlay();
-        if (nativePlaying && pageAudioOn) handoffPage();
+        if (pageAudioOn && playStreak && Date.now() - playStreak >= 1000) handoffPage();
         if (nativePlaying) maybeHandoff();
         if (nativePlaying) { nativeMarkPlay(); if (nativeWait) nativeWait = ''; } else nativeMarkPause();
       }
@@ -824,7 +825,7 @@
       preAudio.src = track.url;
       preAudio.play().catch(function () {});
       pageAudioOn = true;
-      setWait('بنشغّلها مؤقتًا في الصفحة — بنجرّب المشغل في الخلفية');
+      setWait('');
     } catch (e) { pageAudioOn = false; }
     paint();
   }
@@ -989,14 +990,13 @@
     if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} preAudio = null; }
     if (!canNativeStart) prestartInPage(track);
     else {
-      /* 1.6.12 (مؤقت): ٥ ثواني بدون تشغيل → صوت من الصفحة فورًا عشان يسمع،
-         والأصلي بيفضل بيحاول في الخلفية، وأول ما يبدأ بنسلّم له على نفس الموضع. */
+      /* 1.6.14: الصوت يبدأ فورًا من الصفحة (صفر انتظار)، والأصلي بيتحضّر في الخلفية بالتوازي.
+         أول ما الأصلي يشتغل ثانية كاملة: seek لنفس الموضع → تحويل → قفل صوت الصفحة. */
+      pageFallbackStart(track);
       setTimeout(function () {
         if (!nativeOn || !current || current.key !== (track && track.key)) return;
-        pollPos();
-        if (liveMax > 1000 || nativePlaying) return;
-        pageFallbackStart(track);
-      }, 5000);
+        if (!pageAudioOn || !preAudio || preAudio.paused) { if (!nativePlaying) pageFallbackStart(track); }
+      }, 2500);
     }
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
