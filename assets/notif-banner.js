@@ -68,7 +68,7 @@
 
     card.querySelector('#bsm-notif-x').onclick = hide;
     card.querySelector('#bsm-notif-later').onclick = hide;
-    card.querySelector('#bsm-notif-on').onclick = enable;
+    card.querySelector('#bsm-notif-on').onclick = openSystem;
     place(card);
     setInterval(function () { place(card); }, 3000);
   }
@@ -116,6 +116,37 @@
     var c = document.getElementById('bsm-notif-card');
     if (c) c.remove();
     try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
+  }
+
+  function openSystem() {
+    saveNotif();                                  /* المفتاح جوه التطبيق كمان */
+    try {
+      if (typeof Notification !== 'undefined' && Notification.requestPermission) Notification.requestPermission();
+    } catch (e) {}
+    var opened = false;
+    try {
+      if (window.AlbassamApp && window.AlbassamApp.openNotificationSettings) { window.AlbassamApp.openNotificationSettings(); opened = true; }
+    } catch (e) {}
+    var c = document.getElementById('bsm-notif-card');
+    if (c) {
+      c.innerHTML = '<div style="font-weight:700;font-size:14px;color:#0d5c4a">فعّل الإشعارات من الإعدادات</div>' +
+        '<div style="font-size:12.5px;color:#555;margin-top:4px">' + (opened ? 'فتحنا إعدادات إشعارات البسّام — فعّل «السماح بالإشعارات» وارجع للتطبيق.' : 'افتح إعدادات أندرويد → التطبيقات → البسّام → الإشعارات.') + '</div>';
+    }
+    try { sessionStorage.removeItem(HIDE_KEY); } catch (e) {}
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('focus', recheck);
+  }
+
+  function recheck() {
+    if (document.visibilityState === 'hidden') return;
+    setTimeout(function () {
+      if (perm() === 'granted') {
+        var c = document.getElementById('bsm-notif-card');
+        if (c) c.innerHTML = '<div style="font-weight:700;font-size:14px;color:#0d5c4a">تم تفعيل الإشعارات ✅</div><div style="font-size:12.5px;color:#555;margin-top:4px">الأذان والتذكيرات هيوصلوا في ميعادهم.</div>';
+        try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
+        setTimeout(function () { try { location.reload(); } catch (e) {} }, 2000);
+      }
+    }, 800);
   }
 
   function enable() {
