@@ -358,7 +358,8 @@
     if (nativeOn) {
       /* الوضع الأصلي: الأرقام من الخدمة نفسها لو الجسر بيدعمها (1.5.5+)، وإلا عدّاد محلي */
       var nd = liveDur > 0 ? liveDur / 1000 : nativeDur;
-      var nc = livePos >= 0 ? livePos / 1000 : nativeSecs();
+      var sm = smoothMs();
+      var nc = sm >= 0 ? sm / 1000 : (livePos >= 0 ? livePos / 1000 : nativeSecs());
       var np = nd ? Math.min(100, (nc / nd) * 100) : 0;
       if (fFill) fFill.style.width = np + '%';
       if (fCur) fCur.textContent = fmt(nc);
@@ -548,6 +549,8 @@
   /* حارس الانتظار: ممنوع «بيحمّل…» تفضل مفتوحة. 5 ثواني بدون تقدّم → إعادة محاولة،
      وبعدها 5 تانية → تشغيل جوه الصفحة (بث فوري) بدل ما يقف على شاشة تحميل. */
   var progAt = 0, liveMax = -1, retriedSlow = false, fellBack = false, probed = false;
+  /* 1.6.6 (ويب): استيفاء محلي للموضع — الشريط يمشي كل 100ms بدل ما ينطّ كل قراءة */
+  var smPos = -1, smAt = 0, smoothTimer = null;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -634,6 +637,22 @@
       return { key: p.key, elapsed: el, dur: p.dur || 0 };
     } catch (e) { return null; }
   }
+  /* الموضع الممهّد: آخر قراءة من الخدمة + الوقت اللي عدّى عليها (لو شغال) */
+  function smoothMs() {
+    if (smPos < 0) return -1;
+    var est = smPos + (nativePlaying ? (Date.now() - smAt) : 0);
+    if (liveDur > 0 && est > liveDur) est = liveDur;
+    return est < 0 ? 0 : est;
+  }
+  function startSmooth() {
+    if (smoothTimer) return;
+    smoothTimer = setInterval(function () {
+      if (!nativeOn) return;
+      if (nativePlaying) paint();
+    }, 100);
+  }
+  function stopSmooth() { if (smoothTimer) { clearInterval(smoothTimer); smoothTimer = null; } }
+
   function hasLivePos() { return !!(window.AlbassamApp && typeof window.AlbassamApp.position === 'function'); }
   function pollPos() {
     if (!nativeOn || !hasLivePos()) return;
@@ -647,6 +666,11 @@
         liveDur = j.dur; nativeDur = j.dur / 1000;
       }
       if (typeof j.pos === 'number' && j.pos >= 0) {
+        if (smPos >= 0 && nativePlaying && Math.abs((smPos + (Date.now() - smAt)) - j.pos) > 3000) {
+          smPos = j.pos; smAt = Date.now();       /* فرق كبير → snap على القراءة الحقيقية */
+        } else {
+          smPos = j.pos; smAt = Date.now();
+        }
         livePos = j.pos;
         if (livePos > liveMax + 800) { liveMax = livePos; progAt = Date.now(); retriedSlow = false; if (livePos > 1500) hideRetry(); }
       }
@@ -725,9 +749,18 @@
   }
   function nativeUiOn() {
     if (nativeUiTimer) return;
-    nativeUiTimer = setInterval(function () { if (nativeOn) { pollPos(); paint(); } }, 500);
+    /* قراءة سريعة للموضع (180ms) وهي شغالة وقدام المستخدم، وأبطأ في الخلفية أو من غير نت */
+    var slowTick = 0;
+    nativeUiTimer = setInterval(function () {
+      if (!nativeOn) return;
+      var fast = nativePlaying && document.visibilityState !== 'hidden' && navigator.onLine !== false;
+      slowTick++;
+      if (fast || slowTick % 4 === 0) pollPos();
+      paint();
+    }, 180);
   }
-  function nativeUiOff() { if (nativeUiTimer) { clearInterval(nativeUiTimer); nativeUiTimer = null; } }
+  function nativeUiOff() { if (nativeUiTimer) { clearInterval(nativeUiTimer); nativeUiTimer = null; } stopSmooth(); }
+  /* nativeUiOff بينده وقت الإيقاف الكامل */
 
   function nativeFallback() {
     var t = current;
@@ -767,6 +800,7 @@
     expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = '';
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
+    smPos = -1; smAt = Date.now(); startSmooth();
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
@@ -787,6 +821,7 @@
     hideRetry();
     try { window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || ''); } catch (e) {}
     nativeLocalPath = path;
+    smPos = -1; smAt = Date.now(); startSmooth();
     nativeUiOn();
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
