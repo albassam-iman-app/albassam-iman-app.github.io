@@ -50,7 +50,7 @@
   }
 
   function supported() {
-    if (inApp() && nativeArmed() > 0) return false;
+    if (inApp()) return false;
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     var sa = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (ios && !sa) return false;
@@ -96,7 +96,7 @@
     }
   }
 
-  if (inApp() && nativeArmed() > 0) dropWebPush();
+  if (inApp()) dropWebPush();
   setInterval(tick, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   window.addEventListener('load', function () { setTimeout(tick, 2500); });

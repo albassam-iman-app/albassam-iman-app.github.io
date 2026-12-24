@@ -17,6 +17,22 @@
       localStorage.setItem(KEY, JSON.stringify(st));
     } catch (e) {}
   }
+  /* جوه التطبيق: لو مفتاح الإشعارات مش متسجل خالص، نعتبره مفعّل
+     عشان PRAYER_JS يبعت on=true والتطبيق يبرمج التذكيرات بدل ما يمسحها */
+  function ensureDefaultOn() {
+    try {
+      if (!(window.AlbassamApp && window.AlbassamApp.showNotification)) return;
+      var st = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!st) { st = {}; }
+      st.settings = st.settings || {};
+      if (typeof st.settings.notif === 'undefined') {
+        st.settings.notif = true;
+        localStorage.setItem(KEY, JSON.stringify(st));
+      }
+    } catch (e) {}
+  }
+  ensureDefaultOn();
+
   function perm() {
     try { return (typeof Notification !== 'undefined' && Notification.permission) || 'denied'; } catch (e) { return 'denied'; }
   }
