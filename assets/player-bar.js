@@ -580,6 +580,7 @@
   var tapAt = 0, userPaused = false, preAudio = null, handoffTried = false;
   var dragRatio = -1, dragUntil = 0;
   var clickGuardUntil = 0;
+  var hideBefore = false;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -790,19 +791,31 @@
       if (!preAudio || preAudio.paused || !current || !current.url) return;
       if (!(window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation)) return;
       var at = Math.max(0, Math.round((preAudio.currentTime || 0) * 1000));
+      hideBefore = true;
       window.AlbassamApp.mediaPlayRecitation(current.url, nativeTitle(current), current.subtitle || '');
       nativeOn = true; nativePlaying = true; userPaused = false;
       if (!nativeDur) probeDuration(current.url, function (d) { if (nativeOn) nativeDur = d; });
       smPos = at; smAt = Date.now(); progAt = Date.now();
       if (at > 800 && window.AlbassamApp.seekTo) setTimeout(function () { try { window.AlbassamApp.seekTo(at); } catch (e) {} }, 900);
-      try { preAudio.pause(); preAudio.src = ''; } catch (e) {}
-      preAudio = null;
       handoffTried = true;
       nativeUiOn();
+      /* نسيب 800ms قبل ما نوقف صوت الصفحة عشان أمر التشغيل يلحق يوصل */
+      setTimeout(function () {
+        try { if (preAudio) { preAudio.pause(); preAudio.src = ''; } } catch (e) {}
+        preAudio = null;
+      }, 800);
       if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
     } catch (e) {}
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') handoffOnHide(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { handoffOnHide(); keepNativeAlive(); } });
+  function keepNativeAlive() {
+    try {
+      if (!nativeOn || !current || !current.url) return;
+      if (!(window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation)) return;
+      if (nativePlaying && livePos > 500) return;     /* شغال فعلًا — مانلمسش */
+      window.AlbassamApp.mediaPlayRecitation(current.url, nativeTitle(current), current.subtitle || '');
+    } catch (e) {}
+  }
   window.addEventListener('pagehide', handoffOnHide);
 
   function nativeUiOn() {
@@ -860,15 +873,18 @@
     hideRetry();
     smPos = -1; tapAt = Date.now(); userPaused = false; handoffTried = false; startSmooth();
     /* 1.6.9: الأصلي الأول (هو اللي بيكمّل في الخلفية). الصفحة fallback بس لو الأصلي مابدأش */
+    /* 1.6.10: جوه التطبيق مفيش صوت من الصفحة خالص — الأصلي بس.
+       ولو مابدأش: رسالة واضحة + زرار إعادة محاولة (بدل صوت بيموت في الخلفية). */
     var canNativeStart = !!(window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation);
+    if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} preAudio = null; }
     if (!canNativeStart) prestartInPage(track);
     else {
-      if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} preAudio = null; }
       setTimeout(function () {
         if (!nativeOn || !current || current.key !== (track && track.key)) return;
-        if (liveMax > 1000) return;          /* الأصلي بدأ فعلاً (فيه تقدّم حقيقي) */
-        prestartInPage(track);               /* الأصلي مابدأش — ننقذ التشغيل بالصفحة */
-      }, 2500);
+        if (liveMax > 1000 || nativePlaying) return;   /* شغال — مفيش رسالة */
+        setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
+        showRetry();
+      }, 6000);
     }
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
