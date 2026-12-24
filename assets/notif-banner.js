@@ -127,6 +127,17 @@
     try {
       if (window.AlbassamApp && window.AlbassamApp.openNotificationSettings) { window.AlbassamApp.openNotificationSettings(); opened = true; }
     } catch (e) {}
+    if (!opened) {
+      /* الموقع في المتصفح: نطلب الإذن على طول، ولو محظور نوضّح إعدادات الموقع */
+      if (perm() === 'denied') {
+        showBlocked();
+      } else {
+        try {
+          Notification.requestPermission().then(function (r) { if (r === 'granted') { recheck(); } else { showBlocked(); } }).catch(function () { showBlocked(); });
+        } catch (e) { showBlocked(); }
+      }
+      return;
+    }
     var c = document.getElementById('bsm-notif-card');
     if (c) {
       c.innerHTML = '<div style="font-weight:700;font-size:14px;color:#0d5c4a">فعّل الإشعارات من الإعدادات</div>' +
@@ -135,6 +146,17 @@
     try { sessionStorage.removeItem(HIDE_KEY); } catch (e) {}
     document.addEventListener('visibilitychange', recheck);
     window.addEventListener('focus', recheck);
+  }
+
+  function showBlocked() {
+    var c = document.getElementById('bsm-notif-card');
+    if (!c) return;
+    c.innerHTML = '<div style="display:flex;gap:10px;align-items:flex-start">' +
+        '<div style="font-size:20px;line-height:1">🔕</div>' +
+        '<div style="flex:1"><div style="font-weight:700;font-size:14px;color:#0d5c4a;margin-bottom:2px">الإشعارات محظورة في المتصفح</div>' +
+        '<div style="font-size:12.5px;line-height:1.5;color:#555">افتح إعدادات الموقع من أيقونة القفل جنب العنوان → الإشعارات → «السماح»، وبعدها أعد تحميل الصفحة.</div></div>' +
+        '<button id="bsm-notif-x" aria-label="إغلاق" style="background:none;border:0;font-size:18px;color:#999;cursor:pointer;padding:0 2px">×</button></div>';
+    c.querySelector('#bsm-notif-x').onclick = hide;
   }
 
   function recheck() {
