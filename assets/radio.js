@@ -91,9 +91,22 @@
     try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = state === 'playing' ? 'playing' : 'paused'; } catch (e) {}
   }
 
+  var reported = false;
+  function report(n) {
+    var on = (n === 'playing' || n === 'loading');
+    if (on === reported) return;
+    reported = on;
+    try {
+      if (window.AlbassamApp && typeof window.AlbassamApp.radioState === 'function') {
+        window.AlbassamApp.radioState(on);
+      }
+    } catch (e) {}
+  }
+
   function setState(n) {
     state = n;
     render();
+    report(n);
   }
 
   function clearWatch() { if (watch) { clearTimeout(watch); watch = 0; } }
@@ -270,6 +283,14 @@
   function toggle() {
     if (state === 'playing' || state === 'loading') pause(); else play();
   }
+
+  /* vc44: أوامر الإشعار (تشغيل/إيقاف) بتيجي من الخدمة عبر الجسر */
+  window.BsmRadioRemote = {
+    toggle: function () { try { toggle(); } catch (e) {} },
+    play: function () { try { play(); } catch (e) {} },
+    stop: function () { try { pause(); } catch (e) {} },
+    isOn: function () { return state === 'playing' || state === 'loading'; }
+  };
 
   window.BsmRadioRef = function (node) {
     if (!node) { el = null; return; }   // الصوت بيكمل شغال لو اتنقلت لقسم تاني
