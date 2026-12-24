@@ -363,6 +363,7 @@
           '<button class="rec-back" aria-label="رجوع">' + ICON_BACK + '</button>' +
           '<div class="rec-titles"><h1 id="rec-title">التلاوات</h1><p id="rec-sub">تلاوة واستماع وتحميل</p></div>' +
           '<span class="rec-head-ico">' + ICON_HEAD + '</span>' +
+          '<span class="rec-ver">' + (window.BSM_BUILD || '') + '</span>' +
         '</div>' +
       '</header>' +
       '<main class="rec-body" id="rec-body"></main>';
