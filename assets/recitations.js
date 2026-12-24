@@ -60,12 +60,75 @@
     return out;
   }
 
+  /* تلاوة آية بآية: ملفات كل آية من EveryAyah (نفس التلاوة، مقسّمة على الآيات) */
+  var AYAH_DIR = {
+    '112': 'Minshawy_Murattal_128kbps', '113': 'Minshawy_Mujawwad_192kbps', '114': 'Minshawy_Teacher_128kbps',
+    '53': 'Abdul_Basit_Murattal_192kbps', '51': 'Abdul_Basit_Mujawwad_128kbps',
+    '118': 'Husary_128kbps', '119': 'Husary_128kbps_Mujawwad', '332': 'Husary_Muallim_128kbps',
+    '123': 'Alafasy_128kbps', '9': 'Ahmed_Neana_128kbps', '54': 'Abdurrahmaan_As-Sudais_192kbps',
+    '31': 'Saood_ash-Shuraym_128kbps', '305': 'Hudhaify_128kbps', '10912': 'Mohammad_al_Tablaway_128kbps',
+    '122': 'mahmoud_ali_al_banna_32kbps', '5': 'ahmed_ibn_ali_al_ajamy_128kbps'
+  };
+  var TEXT_CACHE = {};
+
+  function stripBasmala(t, sn) {
+    if (sn === 1 || sn === 9) return t;
+    if (t.indexOf('\u0628\u0650\u0633\u0645') !== 0) return t;
+    var k = t.indexOf('\u0671\u0644\u0631\u064e\u0651\u062d\u0650\u064a\u0645\u0650');
+    if (k > 0 && k < 55) return t.slice(k + 8).replace(/^\s+/, '');
+    return t;
+  }
+
+  function fetchText(sn) {
+    function fromAlQuran() {
+      return fetch('https://api.alquran.cloud/v1/surah/' + sn + '/quran-uthmani')
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return ((j && j.data && j.data.ayahs) || []).map(function (a) { return a.text; }); });
+    }
+    function fromQuranCom() {
+      return fetch('https://api.quran.com/api/v4/verses/by_chapter/' + sn + '?fields=text_uthmani&per_page=300&page=1')
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return ((j && j.verses) || []).map(function (v) { return v.text_uthmani; }); });
+    }
+    return fromAlQuran().then(function (a) { if (a && a.length) return a; return fromQuranCom(); })
+      .catch(function () { return fromQuranCom(); })
+      .catch(function () { return []; });
+  }
+
+  function surahText(sn, ayahs, key) {
+    function apply(arr) {
+      if (!arr || !arr.length) return;
+      for (var i = 0; i < ayahs.length && i < arr.length; i++) ayahs[i].text = arr[i];
+      var cur = window.BassamPlayer && window.BassamPlayer.current && window.BassamPlayer.current();
+      if (cur && cur.key === key && window.BassamPlayer.repaint) window.BassamPlayer.repaint();
+    }
+    if (TEXT_CACHE[sn]) { apply(TEXT_CACHE[sn]); return; }
+    fetchText(sn).then(function (arr) {
+      if (arr && arr.length) { TEXT_CACHE[sn] = arr; apply(arr); }
+    });
+  }
+
   function playAt(sh, ver, idx) {
     if (!window.BassamPlayer) { toast('المشغل مش جاهز، جرّب تاني'); return; }
     var list = trackList(sh, ver);
     var t = list[idx];
     t.list = list; t.index = idx;
-    window.BassamPlayer.play(t);
+    var dir = (ver.id === 'rare' ? null : AYAH_DIR[ver.id]);
+    if (dir) {
+      var sn = ver.list[idx];
+      var s = D.surahs[sn - 1];
+      var ayahs = [];
+      for (var a = 1; a <= s.ayahs; a++) ayahs.push({ n: a, text: '', url: 'https://everyayah.com/data/' + dir + '/' + pad3(sn) + pad3(a) + '.mp3' });
+      t.ayahs = ayahs;
+      t.url = ayahs[0].url;
+      t.source = 'EveryAyah';
+      t.key = sh.id + '-' + ver.id + '-' + sn;
+      window.BassamPlayer.play(t);
+      surahText(sn, ayahs, t.key);
+    } else {
+      t.key = sh.id + '-' + ver.id + '-' + idx;
+      window.BassamPlayer.play(t);
+    }
   }
 
   function downloadUrl(url, label) {
@@ -202,11 +265,6 @@
 
   window.addEventListener('popstate', function () {
     if (!overlay || !overlay.classList.contains('rec-open')) return;
-    if (window.BassamPlayer && window.BassamPlayer.isOpen && window.BassamPlayer.isOpen()) {
-      window.BassamPlayer.collapse();
-      pushState(view === 'surahs' ? 2 : 1);
-      return;
-    }
     if (view === 'surahs') { renderSheikhs(); return; }
     close(true);
   });

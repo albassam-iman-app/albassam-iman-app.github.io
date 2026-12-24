@@ -4,7 +4,8 @@
   if (window.BassamPlayer) return;
 
   var audio = new Audio();
-  audio.preload = 'none';
+  audio.preload = 'auto';
+  var pre = null;                      /* تحميل مسبق للآية الجاية */
 
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -14,15 +15,19 @@
   var ICON_PREV = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5.5v13l-9-6.5z"/><rect x="5" y="5" width="3" height="14" rx="1"/></svg>';
   var ICON_REPEAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3"/><path d="M20 6H8a4 4 0 00-4 4v1"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h12a4 4 0 004-4v-1"/></svg>';
   var ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+  var ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0112 6c6.4 0 10 6 10 6a17.6 17.6 0 01-3.4 4"/><path d="M6.3 7.9A17.4 17.4 0 002 12s3.6 6 10 6a10 10 0 003.5-.6"/><path d="M9.9 10.1a3 3 0 004.2 4.2"/></svg>';
 
   var full = null, mini = null, current = null, loop = false, textShown = true;
-  var fTitle, fSheikh, fChips, fText, fFill, fCur, fRem, fPlay, fRepeat, fEye, fTextWrap;
+  var pushed = false, selfPop = false;
+  var fTitle, fSheikh, fChips, fText, fFill, fCur, fRem, fPlay, fRepeat, fEye, fTextWrap, fAyah, fHero, fHeroTitle, fHeroSheikh, fAvatar;
 
   function fmt(t) {
     if (!isFinite(t) || t < 0) t = 0;
     var m = Math.floor(t / 60), s = Math.floor(t % 60);
     return m + ':' + (s < 10 ? '0' : '') + s;
   }
+  function arNum(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
+  function ayahMode() { return !!(current && current.ayahs && current.ayahs.length); }
 
   function buildMini() {
     if (mini) return;
@@ -59,7 +64,11 @@
         '<h2 class="bfp-title">—</h2>' +
         '<div class="bfp-sheikh">—</div>' +
         '<div class="bfp-chips"></div>' +
-        '<div class="bfp-textwrap"><button class="bfp-eye" aria-label="إظهار النص">' + ICON_EYE + '</button><div class="bfp-text"></div></div>' +
+        '<div class="bfp-hero"><div class="bfp-hero-logo"><img src="/icon.svg" alt="" /></div><div class="bfp-hero-title">—</div><div class="bfp-hero-sheikh">—</div></div>' +
+        '<div class="bfp-textwrap">' +
+          '<div class="bfp-thead"><button class="bfp-eye" aria-label="إخفاء النص">' + ICON_EYE + '</button><span class="bfp-ayah"></span></div>' +
+          '<div class="bfp-text"></div>' +
+        '</div>' +
         '<div class="bfp-seek"><div class="bfp-fill"><span class="bfp-thumb"></span></div></div>' +
         '<div class="bfp-times"><span class="bfp-rem" dir="ltr">-0:00</span><span class="bfp-cur" dir="ltr">0:00</span></div>' +
         '<div class="bfp-controls">' +
@@ -75,22 +84,27 @@
     fChips = full.querySelector('.bfp-chips');
     fText = full.querySelector('.bfp-text');
     fTextWrap = full.querySelector('.bfp-textwrap');
+    fAyah = full.querySelector('.bfp-ayah');
+    fHero = full.querySelector('.bfp-hero');
+    fHeroTitle = full.querySelector('.bfp-hero-title');
+    fHeroSheikh = full.querySelector('.bfp-hero-sheikh');
+    fAvatar = full.querySelector('.bfp-avatar');
     fFill = full.querySelector('.bfp-fill');
     fCur = full.querySelector('.bfp-cur');
     fRem = full.querySelector('.bfp-rem');
     fPlay = full.querySelector('.bfp-play');
     fRepeat = full.querySelector('.bfp-repeat');
     fEye = full.querySelector('.bfp-eye');
-    full.querySelector('.bfp-collapse').addEventListener('click', collapse);
+    full.querySelector('.bfp-collapse').addEventListener('click', function () { collapse(); });
     fPlay.addEventListener('click', toggle);
     fRepeat.addEventListener('click', function () {
-      loop = !loop; audio.loop = loop; fRepeat.classList.toggle('on', loop);
+      loop = !loop; audio.loop = false; fRepeat.classList.toggle('on', loop);
     });
     full.querySelector('.bfp-next').addEventListener('click', function () { step(1); });
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
     fEye.addEventListener('click', function () {
       textShown = !textShown;
-      fTextWrap.classList.toggle('hidden', !textShown);
+      paintTrack();
     });
     var seek = full.querySelector('.bfp-seek');
     seek.addEventListener('click', function (e) {
@@ -123,39 +137,85 @@
     }
   }
 
+  function ayahText() {
+    if (!ayahMode()) return current.text || '';
+    var a = current.ayahs[current.ai || 0];
+    return (a && a.text) || '';
+  }
+
   function paintTrack() {
     if (!current) return;
     if (fTitle) fTitle.textContent = current.title || '';
     if (fSheikh) fSheikh.textContent = current.subtitle || '';
-    if (fChips) {
-      var chips = [];
-      if (current.source) chips.push('المصدر: ' + current.source);
-      if (current.version) chips.push('النسخة: ' + current.version);
-      fChips.innerHTML = chips.map(function (c) { return '<span>' + c + '</span>'; }).join('');
+    var chips = [];
+    if (current.source) chips.push('المصدر: ' + current.source);
+    if (current.version) chips.push('النسخة: ' + current.version);
+    if (ayahMode()) chips.push('الآية ' + arNum((current.ai || 0) + 1) + ' / ' + arNum(current.ayahs.length));
+    if (fChips) fChips.innerHTML = chips.map(function (c) { return '<span>' + c + '</span>'; }).join('');
+    var txt = ayahText();
+    var anyText = ayahMode() ? !!(current.ayahs[0] && current.ayahs[0].text) : !!current.text;
+    if (fText) fText.textContent = txt;
+    /* لو النص مخفي أو مش متاح، الفراغ بيتملى بلوجو كبير واسم السورة والشيخ */
+    var heroOn = !anyText || !textShown;
+    if (fTextWrap) {
+      fTextWrap.classList.toggle('no-text', !anyText);
+      fTextWrap.classList.toggle('txt-off', !textShown);
     }
-    if (fText) {
-      fText.textContent = current.text || '';
-      fTextWrap.classList.toggle('hidden', !current.text || !textShown);
+    if (fHero) fHero.classList.toggle('on', heroOn);
+    if (fHeroTitle) fHeroTitle.textContent = current.title || '';
+    if (fHeroSheikh) fHeroSheikh.textContent = current.subtitle || '';
+    if (full) {
+      full.classList.toggle('bfp-notext', heroOn);
+    }
+    if (fAyah) fAyah.textContent = ayahMode() ? ('الآية ' + arNum((current.ai || 0) + 1) + ' من ' + arNum(current.ayahs.length)) : '';
+    if (fEye) {
+      fEye.innerHTML = textShown ? ICON_EYE : ICON_EYE_OFF;
+      fEye.setAttribute('aria-label', textShown ? 'إخفاء النص' : 'إظهار النص');
     }
     if (mini) {
       mini.querySelector('.bp-title').textContent = current.title || '';
-      mini.querySelector('.bp-sub').textContent = current.subtitle || '';
+      mini.querySelector('.bp-sub').textContent = ayahMode()
+        ? (current.subtitle || '') + ' • آية ' + arNum((current.ai || 0) + 1)
+        : (current.subtitle || '');
     }
+  }
+
+  function prefetchNext() {
+    if (!ayahMode()) return;
+    var n = (current.ai || 0) + 1;
+    var nx = current.ayahs[n];
+    if (!nx) return;
+    try { pre = new Audio(); pre.preload = 'auto'; pre.src = nx.url; } catch (e) {}
+  }
+
+  function setAyah(i, autoplay) {
+    if (!ayahMode()) return;
+    if (i < 0) i = current.ayahs.length - 1;
+    if (i >= current.ayahs.length) i = 0;
+    current.ai = i;
+    var a = current.ayahs[i];
+    audio.src = a.url;
+    current.url = a.url;
+    paintTrack(); paint();
+    if (autoplay) audio.play().catch(function () {});
+    prefetchNext();
   }
 
   function showFull() {
     buildFull(); buildMini();
-    full.classList.add('on');
+    full.classList.add('on', 'a2-open');
     mini.classList.remove('on');
     document.documentElement.classList.add('bsm-player-on');
     paintTrack(); paint();
+    if (!pushed) { try { history.pushState({ bsmPlayer: 1 }, ''); pushed = true; } catch (e) {} }
   }
 
-  function collapse() {
+  function collapse(fromHistory) {
     buildMini();
-    full.classList.remove('on');
+    if (full) full.classList.remove('on', 'a2-open');
     mini.classList.add('on');
     placeMini();
+    if (!fromHistory && pushed) { pushed = false; selfPop = true; try { history.back(); } catch (e) { selfPop = false; } }
   }
 
   function expand() {
@@ -165,49 +225,46 @@
   }
 
   function hideAll() {
-    if (full) full.classList.remove('on');
+    if (full) full.classList.remove('on', 'a2-open');
     if (mini) mini.classList.remove('on');
     document.documentElement.classList.remove('bsm-player-on');
   }
 
-  function play(track) {
-    if (!track || !track.url) return;
-    var same = current && current.url === track.url;
-    if (same && !audio.paused) { pause(); return; }
-    if (!same) {
-      current = track;
+  function start(track) {
+    current = track;
+    if (track.ayahs && track.ayahs.length) {
+      textShown = true;
+      setAyah(0, false);
+      audio.play().catch(function () {});
+    } else {
       audio.src = track.url;
-      if (track.text === undefined) loadText(track);
+      paintTrack(); paint();
+      audio.play().catch(function () {});
     }
-    audio.play().catch(function () {});
     showFull();
   }
 
-  function loadText(track) {
-    if (!track.surahNumber) return;
-    var n = track.surahNumber;
-    if (n === 9) return;
-    fetch('https://api.alquran.cloud/v1/surah/' + n + '/quran-uthmani')
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        var a = j && j.data && j.data.ayahs && j.data.ayahs[0];
-        if (a && current && current.url === track.url) {
-          current.text = a.text;
-          paintTrack();
-        }
-      })
-      .catch(function () {});
+  function play(track) {
+    if (!track || !track.url) return;
+    var same = current && track.key && current.key === track.key;
+    if (same) {
+      if (audio.paused) { audio.play().catch(function () {}); }
+      else { pause(); return; }
+      showFull();
+      return;
+    }
+    start(track);
   }
 
   function step(dir) {
+    if (ayahMode()) { setAyah((current.ai || 0) + dir, !audio.paused); return; }
     if (!current || !current.list || !current.list.length) return;
     var i = (current.index == null ? 0 : current.index) + dir;
     if (i < 0) i = current.list.length - 1;
     if (i >= current.list.length) i = 0;
     var t = current.list[i];
-    current = { url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i };
+    current = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i };
     audio.src = t.url;
-    if (current.text === undefined) loadText(current);
     audio.play().catch(function () {});
     paintTrack(); paint();
   }
@@ -224,6 +281,7 @@
     try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
     current = null;
     hideAll();
+    if (pushed) { pushed = false; selfPop = true; try { history.back(); } catch (e) { selfPop = false; } }
   }
 
   audio.addEventListener('play', function () {
@@ -232,20 +290,49 @@
     paint();
   });
   audio.addEventListener('pause', paint);
-  audio.addEventListener('ended', function () { if (!loop) paint(); });
+  audio.addEventListener('ended', function () {
+    if (ayahMode()) {
+      if (loop) { audio.currentTime = 0; audio.play().catch(function () {}); return; }
+      if ((current.ai || 0) < current.ayahs.length - 1) { setAyah((current.ai || 0) + 1, true); return; }
+      paint(); return;
+    }
+    if (!loop) paint();
+  });
   audio.addEventListener('timeupdate', paint);
   audio.addEventListener('loadedmetadata', paint);
+  audio.addEventListener('error', function () {
+    if (ayahMode() && current && (current.ai || 0) < current.ayahs.length - 1) { setAyah((current.ai || 0) + 1, !audio.paused); }
+  });
+
+  /* الرجوع: المشغل عنده مستوى لوحده في الـhistory، فأول رجوع بيقفل الشاشة الكاملة وبس
+     والباقي بيفضل زي ما هو (القسم اللي تحته). بنوقف الحدث عشان محدش يتصرف بدلنا. */
+  window.addEventListener('popstate', function (e) {
+    if (selfPop) {
+      selfPop = false; pushed = false;
+      if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
+      return;
+    }
+    var st = null;
+    try { st = history.state; } catch (err) {}
+    if (st && st.bsmPlayer) { pushed = true; return; }
+    if (full && full.classList.contains('on')) {
+      pushed = false;
+      collapse(true);
+      if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
+    }
+  });
 
   window.BassamPlayer = {
     audio: audio,
     play: play,
-    open: function (track) { if (track) { current = track; audio.src = track.url; paintTrack(); } showFull(); },
+    open: function (track) { if (track) { current = track; paintTrack(); } showFull(); },
     expand: expand,
-    collapse: collapse,
+    collapse: function () { collapse(); },
     toggle: toggle,
     pause: pause,
     stop: stop,
     isOpen: function () { return !!(full && full.classList.contains('on')); },
-    current: function () { return current; }
+    current: function () { return current; },
+    repaint: function () { paintTrack(); }
   };
 })();
