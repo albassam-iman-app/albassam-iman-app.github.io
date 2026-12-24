@@ -1,0 +1,82 @@
+/* قسم التلاوات — كارت في الرئيسية + شاشة كاملة. كل الأنماط محصورة في #rec-overlay و .rec-card */
+html.rec-lock body{overflow:hidden}
+html.rec-lock #root{visibility:hidden}
+#rec-overlay{position:fixed;inset:0;z-index:150;background:var(--bg);color:var(--text);display:none;flex-direction:column;font-family:Tajawal,sans-serif}
+#rec-overlay.rec-open{display:flex}
+#rec-overlay .rec-head{padding:0;flex-shrink:0}
+#rec-overlay .rec-head-row{display:flex;align-items:center;gap:12px;padding:14px 16px}
+#rec-overlay .rec-back{width:40px;height:40px;border-radius:50%;border:0;background:#ffffff26;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:background .3s}
+#rec-overlay .rec-back:hover{background:#ffffff40}
+#rec-overlay .rec-back svg{width:20px;height:20px}
+#rec-overlay .rec-head-ico{width:40px;height:40px;border-radius:50%;background:#ffffff26;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#rec-overlay .rec-head-ico svg{width:20px;height:20px}
+#rec-overlay .rec-titles{flex:1;min-width:0}
+#rec-overlay .rec-titles h1{font-size:20px;font-weight:700;line-height:1.3;margin:0}
+#rec-overlay .rec-titles p{font-size:12px;opacity:.85;line-height:1.4;margin:0}
+#rec-overlay .rec-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 130px;width:100%;max-width:520px;margin:0 auto}
+#rec-overlay .rec-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--primary);margin:2px 4px 10px}
+#rec-overlay .rec-line{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent)}
+#rec-overlay .rec-list{display:flex;flex-direction:column;gap:10px}
+#rec-overlay .bassam-card{margin:0}
+
+/* كارت الرئيسية */
+.rec-card{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:16px;cursor:pointer;outline:none}
+.rec-card:active{transform:translateY(1px)}
+.rec-card-ico{width:46px;height:46px;border-radius:14px;background:var(--accent-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rec-card-ico svg{width:24px;height:24px}
+.rec-card-txt{flex:1;min-width:0}
+.rec-card-title{font-size:16px;font-weight:700;line-height:1.45;color:var(--text)}
+.rec-card-sub{font-size:12px;color:var(--text-soft);line-height:1.5}
+.rec-card-chev{color:var(--text-soft);display:flex;flex-shrink:0}
+.rec-card-chev svg{width:18px;height:18px}
+[data-theme=dark] .rec-card-ico{color:var(--accent)}
+
+/* الشيخ */
+#rec-overlay .rec-sheikh{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;transition:transform .2s}
+#rec-overlay .rec-sheikh:hover{transform:translateY(-2px)}
+#rec-overlay .rec-avatar{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--primary-soft));color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:var(--shadow)}
+#rec-overlay .rec-avatar svg{width:24px;height:24px}
+#rec-overlay .rec-avatar.sm{width:38px;height:38px;border-radius:12px}
+#rec-overlay .rec-avatar.sm svg{width:20px;height:20px}
+#rec-overlay .rec-sheikh-body{flex:1;min-width:0}
+#rec-overlay .rec-sheikh-name{font-size:16px;font-weight:700;line-height:1.45;color:var(--text)}
+#rec-overlay .rec-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+#rec-overlay .rec-chip{font-size:11px;font-weight:500;padding:1px 9px;border-radius:20px;background:var(--accent-soft);color:var(--primary)}
+[data-theme=dark] #rec-overlay .rec-chip{color:var(--accent)}
+#rec-overlay .rec-chev{color:var(--text-soft);display:flex;flex-shrink:0}
+#rec-overlay .rec-chev svg{width:18px;height:18px}
+
+/* تابات النسخ */
+#rec-overlay .rec-versions{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+#rec-overlay .rec-versions::-webkit-scrollbar{display:none}
+#rec-overlay .rec-vtab{flex-shrink:0;font-family:inherit;font-size:13px;font-weight:500;color:var(--text-soft);background:transparent;border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 14px;cursor:pointer;transition:all .25s}
+#rec-overlay .rec-vtab.active{background:var(--card);color:var(--primary);border-color:var(--card);box-shadow:var(--shadow);font-weight:700}
+[data-theme=dark] #rec-overlay .rec-vtab.active{color:var(--accent)}
+
+/* السورة */
+#rec-overlay .rec-surah{display:flex;align-items:center;gap:10px;padding:9px 12px}
+#rec-overlay .rec-snum{width:34px;height:34px;flex-shrink:0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--primary);background:var(--accent-soft);border:1px solid var(--accent)}
+#rec-overlay .rec-snum.rare{background:transparent;color:var(--accent)}
+#rec-overlay .rec-snum.rare svg{width:17px;height:17px}
+[data-theme=dark] #rec-overlay .rec-snum{color:var(--accent);background:#3d3420;border-color:#5a4c28}
+[data-theme=dark] #rec-overlay .rec-snum.rare{background:transparent}
+#rec-overlay .rec-sbody{flex:1;min-width:0}
+#rec-overlay .rec-sname{font-family:"Amiri Quran","Scheherazade New",serif;font-size:19px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+#rec-overlay .rec-smeta{font-size:11px;color:var(--text-soft);line-height:1.5}
+#rec-overlay .rec-sbtns{display:flex;gap:8px;flex-shrink:0}
+#rec-overlay .rec-sbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;padding:0}
+#rec-overlay .rec-sbtn svg{width:17px;height:17px}
+#rec-overlay .rec-sbtn.play{background:var(--primary);color:#fff;border-color:var(--primary)}
+#rec-overlay .rec-sbtn.play:hover{background:var(--primary-soft)}
+#rec-overlay .rec-sbtn.dl:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+#rec-overlay .rec-sbtn:active{transform:scale(.94)}
+
+/* المشغل */
+#rec-overlay .rec-player{position:fixed;left:12px;right:12px;bottom:12px;z-index:151;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);display:none;align-items:center;gap:10px;padding:10px 12px;max-width:496px;margin:0 auto}
+#rec-overlay .rec-player.on{display:flex}
+#rec-overlay .rec-pbody{flex:1;min-width:0}
+#rec-overlay .rec-ptitle{font-family:"Amiri Quran","Scheherazade New",serif;font-size:16px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+#rec-overlay .rec-psub{font-size:11px;color:var(--text-soft);line-height:1.4}
+#rec-overlay .rec-toast{position:fixed;bottom:96px;left:50%;transform:translate(-50%) translateY(20px);background:var(--primary);color:#fff;box-shadow:var(--shadow-lg);border-radius:30px;padding:10px 22px;font-size:13px;opacity:0;pointer-events:none;transition:all .35s;z-index:152;max-width:calc(100vw - 32px);text-align:center}
+#rec-overlay .rec-toast.show{opacity:1;transform:translate(-50%) translateY(0)}
+@media (max-width:480px){#rec-overlay .rec-sname{font-size:18px}}
