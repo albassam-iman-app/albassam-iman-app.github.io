@@ -20,16 +20,17 @@ html.rec-lock #root{visibility:hidden}
 #rec-overlay .bassam-card{margin:0}
 
 /* كارت الرئيسية */
-.rec-card{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:16px;cursor:pointer;outline:none}
+.rec-card{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:16px;cursor:pointer;outline:none;border-color:var(--accent);background:linear-gradient(135deg,var(--card) 55%,var(--accent-soft) 165%);box-shadow:0 8px 26px #c9a96133}
 .rec-card:active{transform:translateY(1px)}
-.rec-card-ico{width:46px;height:46px;border-radius:14px;background:var(--accent-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rec-card-ico{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--primary-soft));color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .rec-card-ico svg{width:24px;height:24px}
 .rec-card-txt{flex:1;min-width:0}
 .rec-card-title{font-size:16px;font-weight:700;line-height:1.45;color:var(--text)}
 .rec-card-sub{font-size:12px;color:var(--text-soft);line-height:1.5}
 .rec-card-chev{color:var(--text-soft);display:flex;flex-shrink:0}
 .rec-card-chev svg{width:18px;height:18px}
-[data-theme=dark] .rec-card-ico{color:var(--accent)}
+[data-theme=dark] .rec-card{background:linear-gradient(135deg,var(--card) 55%,#2b2416 165%);border-color:#5a4c28;box-shadow:0 8px 26px #00000059}
+[data-theme=dark] .rec-card-ico{color:#fff}
 
 /* الشيخ */
 #rec-overlay .rec-sheikh{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;transition:transform .2s}
@@ -80,3 +81,7 @@ html.rec-lock #root{visibility:hidden}
 #rec-overlay .rec-toast{position:fixed;bottom:96px;left:50%;transform:translate(-50%) translateY(20px);background:var(--primary);color:#fff;box-shadow:var(--shadow-lg);border-radius:30px;padding:10px 22px;font-size:13px;opacity:0;pointer-events:none;transition:all .35s;z-index:152;max-width:calc(100vw - 32px);text-align:center}
 #rec-overlay .rec-toast.show{opacity:1;transform:translate(-50%) translateY(0)}
 @media (max-width:480px){#rec-overlay .rec-sname{font-size:18px}}
+#rec-overlay .rec-search{margin:0 0 12px}
+#rec-overlay .rec-search input{width:100%;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-soft);color:var(--text);padding:10px 14px;font-family:inherit;font-size:14px;outline:none}
+#rec-overlay .rec-search input::placeholder{color:var(--text-soft)}
+#rec-overlay .rec-empty{text-align:center;color:var(--text-soft);font-size:13px;padding:18px 0}
