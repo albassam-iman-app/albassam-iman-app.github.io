@@ -495,7 +495,10 @@
     killOthers();
     current = track;
     nativeOn = true;
-    try { window.AlbassamApp.mediaPlay(track.url); } catch (e) {}
+    try {
+      if (window.AlbassamApp.mediaPlayRecitation) window.AlbassamApp.mediaPlayRecitation(track.url, track.title || '', track.subtitle || '');
+      else window.AlbassamApp.mediaPlay(track.url);
+    } catch (e) {}
     nativePlaying = true;
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
@@ -503,7 +506,11 @@
   }
   function nativeToggle() {
     if (!nativeOn || !current) return;
-    try { if (nativePlaying) window.AlbassamApp.mediaPause(); else window.AlbassamApp.mediaPlay(current.url); } catch (e) {}
+    try {
+      if (nativePlaying) window.AlbassamApp.mediaPause();
+      else if (window.AlbassamApp.mediaPlayRecitation) window.AlbassamApp.mediaPlayRecitation(current.url, current.title || '', current.subtitle || '');
+      else window.AlbassamApp.mediaPlay(current.url);
+    } catch (e) {}
     nativePlaying = !nativePlaying;
     paint();
   }
