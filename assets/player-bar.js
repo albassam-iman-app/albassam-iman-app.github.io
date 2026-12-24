@@ -373,6 +373,8 @@
 
   /* مفيش صوتين شغالين مع بعض */
   function killOthers() {
+    /* لو الراديو شغال على المشغل الأصلي، اقفله قبل ما نشغّل التلاوة جوه الصفحة */
+    try { if (window.AlbassamApp && window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop(); } catch (e) {}
     audio.pause();
     try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
     wantPlay = false;

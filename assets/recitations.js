@@ -141,8 +141,10 @@
     var list = trackList(sh, ver);
     var t = list[idx];
     t.list = list; t.index = idx;
-    /* جوه تطبيق الأندرويد: شغّل على المشغل الأصلي عشان تكمّل والتطبيق في الخلفية أو مقفول */
-    if (window.BassamPlayer.playNative && window.AlbassamApp && !AYAH_DIR[ver.id]) {
+    /* التسليم للمشغل الأصلي مقفول: المشغل الأصلي بيفشل على ملفات الأرشيف وبيرجع للراديو،
+       ومش بيقرأ الكاش (فمفيش تشغيل أوفلاين). التشغيل بقى جوه الصفحة دايمًا.
+       لو حبيت ترجّعه يومًا ما: window.BSM_NATIVE_REC = true */
+    if (window.BSM_NATIVE_REC === true && window.BassamPlayer.playNative && window.AlbassamApp && !AYAH_DIR[ver.id]) {
       t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
       if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
       if (window.BassamPlayer.playNative(t)) return;
