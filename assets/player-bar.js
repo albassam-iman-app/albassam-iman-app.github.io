@@ -286,6 +286,7 @@
   function playing() { return ayahMode() ? wantPlay : !audio.paused; }
 
   function paint() {
+    msState();
     var icon = playing() ? ICON_PAUSE : ICON_PLAY;
     if (fPlay) fPlay.innerHTML = icon;
     if (mini) mini.querySelector('.bp-toggle').innerHTML = icon;
@@ -306,6 +307,7 @@
 
   function paintTrack() {
     if (!current) return;
+    msMeta();
     if (fTitle) fTitle.textContent = current.title || '';
     if (fSheikh) fSheikh.textContent = current.subtitle || '';
     var chips = [];
@@ -410,6 +412,60 @@
     });
   }
 
+
+  /* ---------- Media Session: تحكم من شاشة القفل والإشعار ---------- */
+  var msLastState = '';
+  function msMeta() {
+    if (!('mediaSession' in navigator) || !current) return;
+    try {
+      var art = current.photo
+        ? [{ src: current.photo, sizes: '240x240', type: 'image/jpeg' }]
+        : [{ src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' }];
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: current.title || 'تلاوة',
+        artist: current.subtitle || 'البسّام',
+        album: 'قسم التلاوات',
+        artwork: art
+      });
+    } catch (e) {}
+  }
+  function msState() {
+    if (!('mediaSession' in navigator)) return;
+    var st = playing() ? 'playing' : 'paused';
+    if (st === msLastState) return;
+    msLastState = st;
+    try { navigator.mediaSession.playbackState = st; } catch (e) {}
+  }
+  function msSeekBy(d) {
+    if (ayahMode()) { step(d > 0 ? 1 : -1); return; }
+    if (!audio.duration || !isFinite(audio.duration)) return;
+    audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + d));
+  }
+  function msClear() {
+    if (!('mediaSession' in navigator)) return;
+    try { navigator.mediaSession.metadata = null; } catch (e) {}
+    try { navigator.mediaSession.playbackState = 'none'; } catch (e) {}
+    msLastState = '';
+  }
+  function msAct(name, fn) {
+    try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) {}
+  }
+  function msInit() {
+    if (!('mediaSession' in navigator)) return;
+    msAct('play', function () { if (!playing()) toggle(); });
+    msAct('pause', function () { if (playing()) toggle(); });
+    msAct('previoustrack', function () { step(-1); });
+    msAct('nexttrack', function () { step(1); });
+    msAct('seekbackward', function () { msSeekBy(-10); });
+    msAct('seekforward', function () { msSeekBy(10); });
+    msAct('stop', function () { stop(); });
+    msAct('seekto', function (d) {
+      if (ayahMode() || !d || typeof d.seekTime !== 'number') return;
+      if (audio.duration && isFinite(audio.duration)) audio.currentTime = d.seekTime;
+    });
+  }
+
+
   function start(track) {
     killOthers();
     current = track;
@@ -467,6 +523,7 @@
     if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
     current = null;
     hideAll();
+    msClear();
     if (pushed) { pushed = false; selfPop = true; try { history.back(); } catch (e) { selfPop = false; } }
   }
 
@@ -496,6 +553,8 @@
       if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
     }
   });
+
+  msInit();
 
   window.BassamPlayer = {
     audio: audio,
