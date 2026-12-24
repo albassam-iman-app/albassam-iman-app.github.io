@@ -598,45 +598,64 @@
     if (!fromHistory && isOurState()) { try { history.back(); } catch (e) {} }
   }
 
-  /* ---------- home card ---------- */
-  function summaryCard() {
-    var cards = document.querySelectorAll('#sec-home .bassam-card');
-    for (var i = 0; i < cards.length; i++) {
-      var t = (cards[i].innerText || '');
-      if (t.indexOf('ملخص إنجازك') !== -1) return cards[i];
+  /* ---------- زرار «تلاوات» في البار السفلي (جنب الإذاعة) ---------- */
+  var NAV_ID = 'bsm-rec-nav';
+  function navWrap() { var n = document.querySelector('.bottom-nav'); return n ? n.querySelector('div') : null; }
+  function injectNav() {
+    var wrap = navWrap();
+    if (!wrap || wrap.querySelector('#' + NAV_ID)) return;
+    var items = [].slice.call(wrap.querySelectorAll('button'));
+    var radio = null;
+    for (var i = 0; i < items.length; i++) if ((items[i].innerText || '').indexOf('الإذاعة') !== -1) { radio = items[i]; break; }
+    if (!radio) return;
+    var btn = radio.cloneNode(true);
+    btn.id = NAV_ID;
+    btn.type = 'button';
+    btn.className = radio.className.replace(/\bactive\b/g, '').replace(/\s+/g, ' ').trim();
+    btn.setAttribute('aria-label', 'تلاوات');
+    var sp = btn.querySelector('span');
+    if (sp) sp.textContent = '🎧';
+    for (var k = 0; k < btn.childNodes.length; k++) {
+      var nd = btn.childNodes[k];
+      if (nd.nodeType === 3 && nd.textContent.replace(/\s/g, '')) nd.textContent = 'تلاوات';
     }
-    return null;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      open();
+    }, true);
+    radio.insertAdjacentElement('afterend', btn);
+  }
+  var navTimer = 0;
+  function navSync() {
+    if (navTimer) return;
+    navTimer = setTimeout(function () { navTimer = 0; injectNav(); }, 150);
+  }
+  function navWatch() {
+    injectNav();
+    try {
+      new MutationObserver(navSync).observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+    setInterval(injectNav, 2000);
   }
 
-  function injectCard() {
-    if (!document.getElementById('sec-home')) return;
-    if (document.getElementById('rec-home-card')) return;
-    var anchor = summaryCard();
-    if (!anchor || !anchor.parentNode) return;
-    var card = el('div', 'bassam-card rec-card');
-    card.id = 'rec-home-card';
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
-    card.innerHTML =
-      '<div class="rec-card-ico">' + ICON_BOOK + '</div>' +
-      '<div class="rec-card-txt"><div class="rec-card-title">التلاوات</div><div class="rec-card-sub">تلاوة الشيوخ وتحميل السور</div></div>' +
-      '<span class="rec-card-chev">' + ICON_CHEV + '</span>';
-    anchor.parentNode.insertBefore(card, anchor);
-    card.addEventListener('click', open);
-    card.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-    });
-  }
+  /* ---------- home card ---------- */
+  /* بطاقة الرئيسية اتشالت: القسم بقى من زرار «تلاوات» في البار السفلي بس */
+  function injectCard() {}
 
-  var pending = null;
+  var pending = null, restoredOnce = false;
   function schedule() {
     if (pending) return;
-    pending = setTimeout(function () { pending = null; injectCard(); if (document.getElementById('rec-home-card') && window.BassamPlayer) restoreState(); }, 150);
+    pending = setTimeout(function () {
+      pending = null;
+      if (!restoredOnce && window.BassamPlayer) { restoredOnce = true; restoreState(); }
+    }, 150);
   }
 
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveState(); });
   window.addEventListener('pagehide', saveState);
 
+  navWatch();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
   else schedule();
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
