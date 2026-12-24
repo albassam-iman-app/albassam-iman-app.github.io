@@ -47,19 +47,6 @@
     '#rd.rd-on .rd-status{display:none}' +
     '#rd .rd-dot{width:8px;height:8px;border-radius:50%;background:#e0342a;animation:rdpulse 1.4s ease-in-out infinite}' +
     '@keyframes rdpulse{0%,100%{opacity:1}50%{opacity:.25}}' +
-    '#rd .rd-hero{position:relative;border-radius:16px;overflow:hidden;margin:2px 0 14px;line-height:0;' +
-    'box-shadow:inset 0 0 0 1px rgba(13,92,74,.10),0 3px 12px rgba(13,92,74,.10)}' +
-    '#rd .rd-hero img{display:block;width:100%;height:198px;object-fit:cover;object-position:center 58%;' +
-    'filter:saturate(1.05) contrast(1.03) brightness(1.01)}' +
-    '#rd .rd-hero::after{content:"";position:absolute;inset:0;pointer-events:none;' +
-    'background:linear-gradient(to top,var(--card) 0%,rgba(0,0,0,0) 18%),' +
-    'linear-gradient(to right,var(--card) 0%,rgba(0,0,0,0) 6%),' +
-    'linear-gradient(to left,var(--card) 0%,rgba(0,0,0,0) 6%)}' +
-    '[data-theme=dark] #rd .rd-hero img{filter:brightness(.82) saturate(.92) contrast(1.02)}' +
-    '[data-theme=dark] #rd .rd-hero::after{background:linear-gradient(to top,var(--card) 0%,rgba(0,0,0,0) 34%),' +
-    'linear-gradient(to right,var(--card) 0%,rgba(0,0,0,0) 10%),' +
-    'linear-gradient(to left,var(--card) 0%,rgba(0,0,0,0) 10%)}' +
-    '[data-theme=dark] #rd .rd-hero{box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 3px 12px rgba(0,0,0,.35)}' +
     '[data-theme=dark] #rd .rd-play{box-shadow:0 6px 18px rgba(0,0,0,.45)}';
 
   var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
@@ -73,7 +60,6 @@
       var st = document.createElement('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st);
     }
     el.innerHTML = '<div id="rd" class="bassam-card p-5 mb-4">' +
-      '<div class="rd-hero"><img src="/assets/radio-hero.webp" alt="إذاعة القرآن الكريم من القاهرة" loading="lazy" decoding="async"></div>' +
       '<div class="rd-head">📻 ' + esc(NAME) + '</div>' +
       '<div class="rd-sub">' + esc(SUB) + '</div>' +
       '<div class="rd-stage"><button type="button" class="rd-play" id="rd-btn" aria-label="تشغيل"></button></div>' +
