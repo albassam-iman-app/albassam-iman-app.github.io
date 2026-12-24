@@ -3,9 +3,13 @@
   'use strict';
   if (window.BassamPlayer) return;
 
-  var audio = new Audio();
+  var audio = new Audio();          /* وضع الملف الواحد (سورة كاملة أو تسجيل نادر) */
   audio.preload = 'auto';
-  var pre = null;                      /* تحميل مسبق للآية الجاية */
+
+  /* وضع الآيات: Web Audio وملفات الآيات بتتجدول ورا بعض من غير أي فراغ */
+  var ctx = null, gain = null;
+  var bufCache = {}, chain = [], chainEnd = 0, nextIdx = 0, wantPlay = false, pendingOffset = 0, tickTimer = null, pumping = false;
+  var AHEAD = 3, CACHE_MAX = 12;
 
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -28,7 +32,155 @@
   }
   function arNum(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
   function ayahMode() { return !!(current && current.ayahs && current.ayahs.length); }
+  function fileMode() { return !!current && !ayahMode(); }
 
+  /* ---------- Web Audio (وضع الآيات) ---------- */
+  function ac() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      gain = ctx.createGain();
+      gain.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+
+  function getBuf(i) {
+    if (bufCache[i]) return Promise.resolve(bufCache[i]);
+    var a = current.ayahs[i];
+    if (!a) return Promise.resolve(null);
+    return fetch(a.url, { mode: 'cors' })
+      .then(function (r) { if (!r.ok) throw new Error('bad'); return r.arrayBuffer(); })
+      .then(function (ab) {
+        var c = ac();
+        if (!c) return null;
+        return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); });
+      })
+      .then(function (buf) { bufCache[i] = buf; pruneCache(); return buf; })
+      .catch(function () { return null; });
+  }
+
+  function pruneCache() {
+    var keys = Object.keys(bufCache).map(Number).sort(function (a, b) { return a - b; });
+    while (keys.length > CACHE_MAX) { var k = keys.shift(); if (k < (current.ai || 0) - 2) delete bufCache[k]; else break; }
+  }
+
+  function aheadCount() {
+    if (!ctx) return 0;
+    var now = ctx.currentTime, n = 0;
+    for (var i = 0; i < chain.length; i++) if (chain[i].start + chain[i].dur > now) n++;
+    return n;
+  }
+
+  /* بيجدول الآيات ورا بعض بالظبط: بداية كل آية = نهاية اللي قبلها */
+  function pump() {
+    if (!wantPlay || !ayahMode() || pumping) return;
+    if (nextIdx >= current.ayahs.length) return;
+    if (aheadCount() >= AHEAD) return;
+    pumping = true;
+    var i = nextIdx;
+    getBuf(i).then(function (buf) {
+      pumping = false;
+      if (!wantPlay || !ayahMode()) return;
+      if (!buf) { nextIdx = i + 1; return pump(); }
+      var c = ac();
+      if (!c) return;
+      var off = pendingOffset || 0;
+      pendingOffset = 0;
+      var start = Math.max(c.currentTime + 0.06, chainEnd);
+      var src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(gain);
+      src.start(start, off);
+      chain.push({ i: i, start: start, dur: buf.duration - off, node: src });
+      chainEnd = start + (buf.duration - off);
+      nextIdx = i + 1;
+      pump();
+    });
+  }
+
+  function stopNodes() {
+    for (var i = 0; i < chain.length; i++) { try { chain[i].node.stop(0); } catch (e) {} }
+    chain = []; chainEnd = 0;
+  }
+
+  function pos() {
+    if (!ctx) return null;
+    var now = ctx.currentTime, best = null;
+    for (var i = 0; i < chain.length; i++) {
+      var c = chain[i];
+      if (c.start <= now + 0.001 && now < c.start + c.dur) { best = c; break; }
+    }
+    if (!best && chain.length) {
+      best = chain[chain.length - 1];
+      if (now < best.start) return { i: best.i, offset: 0, dur: best.dur, ratio: 0 };
+      return { i: best.i, offset: best.dur, dur: best.dur, ratio: 1 };
+    }
+    if (!best) return null;
+    return { i: best.i, offset: now - best.start, dur: best.dur, ratio: Math.min(1, (now - best.start) / best.dur) };
+  }
+
+  function startTick() {
+    if (tickTimer) return;
+    tickTimer = setInterval(function () {
+      if (!ayahMode() || !wantPlay) return;
+      var p = pos();
+      if (p) {
+        if (current.ai !== p.i) { current.ai = p.i; paintTrack(); }
+        if (fFill) fFill.style.width = Math.round(p.ratio * 100) + '%';
+        if (fCur) fCur.textContent = fmt(p.offset);
+        if (fRem) fRem.textContent = '-' + fmt(Math.max(0, p.dur - p.offset));
+        if (mini) { var mp = mini.querySelector('.bp-progress span'); if (mp) mp.style.width = Math.round(p.ratio * 100) + '%'; }
+      }
+      if (ctx && ctx.currentTime > chainEnd + 0.4 && nextIdx >= current.ayahs.length && aheadCount() === 0) {
+        wantPlay = false; paint(); paintTrack();
+      }
+    }, 120);
+  }
+
+  function ayahPlay(i, offset) {
+    if (!ayahMode()) return;
+    var c = ac();
+    if (!c) return;
+    stopNodes();
+    if (i < 0) i = current.ayahs.length - 1;
+    if (i >= current.ayahs.length) i = 0;
+    current.ai = i;
+    nextIdx = i;
+    pendingOffset = offset || 0;
+    wantPlay = true;
+    startTick();
+    paintTrack(); paint();
+    pump();
+  }
+
+  function ayahPause() {
+    if (!ayahMode()) return;
+    var p = pos();
+    wantPlay = false;
+    stopNodes();
+    if (p) { nextIdx = p.i; pendingOffset = p.offset; current.ai = p.i; }
+    paint();
+  }
+
+  function ayahResume() {
+    if (!ayahMode()) return;
+    wantPlay = true;
+    startTick();
+    pump();
+    paint();
+  }
+
+  function ayahSeek(ratio) {
+    if (!ayahMode()) return;
+    var p = pos();
+    if (!p) return;
+    ayahPlay(p.i, Math.max(0, Math.min(0.99, ratio)) * p.dur);
+  }
+
+  /* ---------- واجهة ---------- */
   function buildMini() {
     if (mini) return;
     mini = document.createElement('div');
@@ -102,16 +254,13 @@
     });
     full.querySelector('.bfp-next').addEventListener('click', function () { step(1); });
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
-    fEye.addEventListener('click', function () {
-      textShown = !textShown;
-      paintTrack();
-    });
+    fEye.addEventListener('click', function () { textShown = !textShown; paintTrack(); });
     var seek = full.querySelector('.bfp-seek');
     seek.addEventListener('click', function (e) {
-      if (!audio.duration) return;
       var r = seek.getBoundingClientRect();
-      var x = e.clientX - r.left;
-      var ratio = Math.min(1, Math.max(0, x / r.width));
+      var ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      if (ayahMode()) { ayahSeek(ratio); return; }
+      if (!audio.duration) return;
       audio.currentTime = ratio * audio.duration;
     });
   }
@@ -122,19 +271,19 @@
     mini.style.bottom = ((nav ? Math.round(nav.getBoundingClientRect().height) : 62) + 8) + 'px';
   }
 
+  function playing() { return ayahMode() ? wantPlay : !audio.paused; }
+
   function paint() {
+    var icon = playing() ? ICON_PAUSE : ICON_PLAY;
+    if (fPlay) fPlay.innerHTML = icon;
+    if (mini) mini.querySelector('.bp-toggle').innerHTML = icon;
+    if (ayahMode()) return;                     /* التقدم في وضع الآيات بيتحدث في التيك */
     var d = audio.duration, c = audio.currentTime;
     var pct = d && isFinite(d) ? Math.min(100, (c / d) * 100) : 0;
     if (fFill) fFill.style.width = pct + '%';
     if (fCur) fCur.textContent = fmt(c);
     if (fRem) fRem.textContent = '-' + fmt(d && isFinite(d) ? d - c : 0);
-    var icon = audio.paused ? ICON_PLAY : ICON_PAUSE;
-    if (fPlay) fPlay.innerHTML = icon;
-    if (mini) {
-      mini.querySelector('.bp-toggle').innerHTML = icon;
-      var mp = mini.querySelector('.bp-progress span');
-      if (mp) mp.style.width = pct + '%';
-    }
+    if (mini) { var mp = mini.querySelector('.bp-progress span'); if (mp) mp.style.width = pct + '%'; }
   }
 
   function ayahText() {
@@ -155,23 +304,20 @@
     var txt = ayahText();
     var anyText = ayahMode() ? !!(current.ayahs[0] && current.ayahs[0].text) : !!current.text;
     if (fText) fText.textContent = txt;
-    /* لو النص مخفي أو مش متاح، الفراغ بيتملى بلوجو كبير واسم السورة والشيخ */
     var heroOn = !anyText || !textShown;
     if (fTextWrap) {
       fTextWrap.classList.toggle('no-text', !anyText);
       fTextWrap.classList.toggle('txt-off', !textShown);
     }
     if (fHero) fHero.classList.toggle('on', heroOn);
+    if (fHeroTitle) fHeroTitle.textContent = current.title || '';
+    if (fHeroSheikh) fHeroSheikh.textContent = current.subtitle || '';
+    if (full) full.classList.toggle('bfp-notext', heroOn);
     if (fAvatar) {
       var src = current.photo || '/icon.svg';
       var img = fAvatar.querySelector('img');
       if (img && img.getAttribute('src') !== src) img.setAttribute('src', src);
       fAvatar.classList.toggle('photo', !!current.photo);
-    }
-    if (fHeroTitle) fHeroTitle.textContent = current.title || '';
-    if (fHeroSheikh) fHeroSheikh.textContent = current.subtitle || '';
-    if (full) {
-      full.classList.toggle('bfp-notext', heroOn);
     }
     if (fAyah) fAyah.textContent = ayahMode() ? ('الآية ' + arNum((current.ai || 0) + 1) + ' من ' + arNum(current.ayahs.length)) : '';
     if (fEye) {
@@ -184,27 +330,6 @@
         ? (current.subtitle || '') + ' • آية ' + arNum((current.ai || 0) + 1)
         : (current.subtitle || '');
     }
-  }
-
-  function prefetchNext() {
-    if (!ayahMode()) return;
-    var n = (current.ai || 0) + 1;
-    var nx = current.ayahs[n];
-    if (!nx) return;
-    try { pre = new Audio(); pre.preload = 'auto'; pre.src = nx.url; } catch (e) {}
-  }
-
-  function setAyah(i, autoplay) {
-    if (!ayahMode()) return;
-    if (i < 0) i = current.ayahs.length - 1;
-    if (i >= current.ayahs.length) i = 0;
-    current.ai = i;
-    var a = current.ayahs[i];
-    audio.src = a.url;
-    current.url = a.url;
-    paintTrack(); paint();
-    if (autoplay) audio.play().catch(function () {});
-    prefetchNext();
   }
 
   function showFull() {
@@ -224,11 +349,7 @@
     if (!fromHistory && pushed) { pushed = false; selfPop = true; try { history.back(); } catch (e) { selfPop = false; } }
   }
 
-  function expand() {
-    if (!current) return;
-    buildFull();
-    showFull();
-  }
+  function expand() { if (!current) return; buildFull(); showFull(); }
 
   function hideAll() {
     if (full) full.classList.remove('on', 'a2-open');
@@ -238,10 +359,10 @@
 
   function start(track) {
     current = track;
-    if (track.ayahs && track.ayahs.length) {
+    if (ayahMode()) {
       textShown = true;
-      setAyah(0, false);
-      audio.play().catch(function () {});
+      bufCache = {}; chain = []; chainEnd = 0;
+      ayahPlay(0, 0);
     } else {
       audio.src = track.url;
       paintTrack(); paint();
@@ -254,8 +375,7 @@
     if (!track || !track.url) return;
     var same = current && track.key && current.key === track.key;
     if (same) {
-      if (audio.paused) { audio.play().catch(function () {}); }
-      else { pause(); return; }
+      if (!playing()) toggle(); else { pause(); return; }
       showFull();
       return;
     }
@@ -263,13 +383,13 @@
   }
 
   function step(dir) {
-    if (ayahMode()) { setAyah((current.ai || 0) + dir, !audio.paused); return; }
+    if (ayahMode()) { ayahPlay((current.ai || 0) + dir, 0); if (!wantPlay) ayahResume(); return; }
     if (!current || !current.list || !current.list.length) return;
     var i = (current.index == null ? 0 : current.index) + dir;
     if (i < 0) i = current.list.length - 1;
     if (i >= current.list.length) i = 0;
     var t = current.list[i];
-    current = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i };
+    current = { key: t.key, url: t.url, title: t.title, subtitle: t.subtitle, source: t.source, version: t.version, text: t.text, surahNumber: t.surahNumber, list: current.list, index: i, photo: t.photo };
     audio.src = t.url;
     audio.play().catch(function () {});
     paintTrack(); paint();
@@ -277,47 +397,43 @@
 
   function toggle() {
     if (!current) return;
+    if (ayahMode()) { if (wantPlay) ayahPause(); else ayahResume(); return; }
     if (audio.paused) audio.play().catch(function () {}); else audio.pause();
   }
 
-  function pause() { audio.pause(); }
+  function pause() {
+    if (ayahMode()) { ayahPause(); return; }
+    audio.pause();
+  }
 
   function stop() {
     audio.pause();
     try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
+    wantPlay = false;
+    stopNodes();
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
     current = null;
     hideAll();
     if (pushed) { pushed = false; selfPop = true; try { history.back(); } catch (e) { selfPop = false; } }
   }
 
   audio.addEventListener('play', function () {
-    if (full && full.classList.contains('on')) { paint(); } else if (mini) { mini.classList.add('on'); }
+    if (fileMode()) { if (full && full.classList.contains('on')) paint(); else if (mini) mini.classList.add('on'); }
     document.documentElement.classList.add('bsm-player-on');
     paint();
   });
   audio.addEventListener('pause', paint);
   audio.addEventListener('ended', function () {
-    if (ayahMode()) {
-      if (loop) { audio.currentTime = 0; audio.play().catch(function () {}); return; }
-      if ((current.ai || 0) < current.ayahs.length - 1) { setAyah((current.ai || 0) + 1, true); return; }
-      paint(); return;
-    }
-    if (!loop) paint();
+    if (ayahMode()) return;
+    if (loop) { audio.currentTime = 0; audio.play().catch(function () {}); return; }
+    paint();
   });
   audio.addEventListener('timeupdate', paint);
   audio.addEventListener('loadedmetadata', paint);
-  audio.addEventListener('error', function () {
-    if (ayahMode() && current && (current.ai || 0) < current.ayahs.length - 1) { setAyah((current.ai || 0) + 1, !audio.paused); }
-  });
 
-  /* الرجوع: المشغل عنده مستوى لوحده في الـhistory، فأول رجوع بيقفل الشاشة الكاملة وبس
-     والباقي بيفضل زي ما هو (القسم اللي تحته). بنوقف الحدث عشان محدش يتصرف بدلنا. */
+  /* الرجوع: المشغل عنده مستوى لوحده في الـhistory، فأول رجوع بيقفل الشاشة الكاملة وبس */
   window.addEventListener('popstate', function (e) {
-    if (selfPop) {
-      selfPop = false; pushed = false;
-      if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
-      return;
-    }
+    if (selfPop) { selfPop = false; pushed = false; if (e && e.stopImmediatePropagation) e.stopImmediatePropagation(); return; }
     var st = null;
     try { st = history.state; } catch (err) {}
     if (st && st.bsmPlayer) { pushed = true; return; }
@@ -338,7 +454,11 @@
     pause: pause,
     stop: stop,
     isOpen: function () { return !!(full && full.classList.contains('on')); },
+    isPlaying: playing,
     current: function () { return current; },
-    repaint: function () { paintTrack(); }
+    repaint: function () { paintTrack(); },
+    /* للتشخيص: جدول الآيات المجدولة (بدايتها ونهايتها) */
+    schedule: function () { return chain.map(function (c) { return { i: c.i, start: +c.start.toFixed(3), dur: +c.dur.toFixed(3) }; }); },
+    buffered: function () { return Object.keys(bufCache).map(Number); }
   };
 })();
