@@ -26,6 +26,13 @@
   var lastPos = 0;            // آخر مكان وصل له الصوت
   var realPlay = false;       // المشغل نفسه بيرن، مش التطبيق شايل الصوت عنه
 
+  /* 1.6.7: الراديو بياخد الصوت لوحده — نقفل مشغل التلاوة (الأصلي أو بتاع الصفحة) قبل ما نبدأ.
+     من غير ده، المشغل الأصلي بيفضل ماسك audio focus والصوت بيطلع ساكت في الـWebView. */
+  function releaseOthers() {
+    try { if (window.BassamPlayer && window.BassamPlayer.isPlaying && window.BassamPlayer.isPlaying()) window.BassamPlayer.stop(); } catch (e) {}
+    try { if (window.AlbassamApp && window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop(); } catch (e) {}
+  }
+
   var CSS = '' +
     '#sec-radio{overflow-x:clip;max-width:100%}' +
     '#rd{direction:rtl;text-align:center;overflow:hidden;box-sizing:border-box}' +
@@ -149,6 +156,7 @@
     var my = ++attempt;
     if (i >= SOURCES.length) { destroyHls(); setState('error'); return; }
     var s = SOURCES[i];
+    releaseOthers();
     var m = ensureMedia();
     destroyHls();
     setState('loading');
@@ -258,6 +266,7 @@
   }
 
   function play() {
+    releaseOthers();
     var m = ensureMedia();
     meta();
     if (state === 'error') { startSource(0); return; }
@@ -284,6 +293,10 @@
   function toggle() {
     if (state === 'playing' || state === 'loading') pause(); else play();
   }
+
+  /* عشان مشغل التلاوة يقدر يوقف الراديو لما يبدأ هو (مش صوتين مع بعض) */
+  window.BsmRadioStop = function () { try { pause(); } catch (e) {} };
+  window.BsmRadioPlaying = function () { return state === 'playing' || state === 'loading'; };
 
   window.BsmRadioRef = function (node) {
     if (!node) { el = null; return; }   // الصوت بيكمل شغال لو اتنقلت لقسم تاني

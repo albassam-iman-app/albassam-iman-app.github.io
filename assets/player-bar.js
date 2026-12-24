@@ -817,6 +817,7 @@
   /* صوت مؤقت من الصفحة (جوه التطبيق) لحد ما المشغل الأصلي يبدأ */
   function pageFallbackStart(track) {
     if (!track || !track.url || ayahMode()) return;
+    try { if (window.BsmRadioStop) window.BsmRadioStop(); } catch (e) {}   /* 1.6.7: مفيش صوتين مع بعض */
     if (pageAudioOn && preAudio && !preAudio.paused) return;
     try {
       if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} }
