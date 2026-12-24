@@ -293,14 +293,37 @@
     full.querySelector('.bfp-next').addEventListener('click', function () { step(1); });
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
     var seek = full.querySelector('.bfp-seek');
-    seek.addEventListener('click', function (e) {
-      if (nativeOn) return;   /* المشغل الأصلي مش بيقبل تقديم/تأخير من غير دعم في الجسر */
-      var r = seek.getBoundingClientRect();
-      var ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    function seekRatio(ratio) {
+      ratio = Math.min(1, Math.max(0, ratio));
+      if (nativeOn) {
+        /* 1.5.5+: التقديم على المشغل الأصلي نفسه */
+        var d = liveDur > 0 ? liveDur : (nativeDur > 0 ? nativeDur * 1000 : 0);
+        if (d > 0 && window.AlbassamApp && window.AlbassamApp.seekTo) {
+          try { window.AlbassamApp.seekTo(Math.round(ratio * d)); } catch (e) {}
+          livePos = ratio * d;
+          paint();
+        }
+        return;
+      }
       if (ayahMode()) { ayahSeek(ratio); return; }
       if (!audio.duration) return;
       audio.currentTime = ratio * audio.duration;
+    }
+    function ratioOf(e) {
+      var r = seek.getBoundingClientRect();
+      return (e.clientX - r.left) / r.width;
+    }
+    seek.addEventListener('click', function (e) { seekRatio(ratioOf(e)); });
+    /* سحب الإصبع/الماوس */
+    var dragging = false;
+    seek.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      try { seek.setPointerCapture(e.pointerId); } catch (err) {}
+      seekRatio(ratioOf(e));
     });
+    seek.addEventListener('pointermove', function (e) { if (dragging) seekRatio(ratioOf(e)); });
+    seek.addEventListener('pointerup', function () { dragging = false; });
+    seek.addEventListener('pointercancel', function () { dragging = false; });
   }
 
   function placeMini() {
@@ -317,8 +340,9 @@
     if (fPlay) fPlay.innerHTML = icon;
     if (mini) mini.querySelector('.bp-toggle').innerHTML = icon;
     if (nativeOn) {
-      /* الوضع الأصلي: العدّاد من عندنا، والمدة من ملف mp3quran */
-      var nd = nativeDur, nc = nativeSecs();
+      /* الوضع الأصلي: الأرقام من الخدمة نفسها لو الجسر بيدعمها (1.5.5+)، وإلا عدّاد محلي */
+      var nd = liveDur > 0 ? liveDur / 1000 : nativeDur;
+      var nc = livePos >= 0 ? livePos / 1000 : nativeSecs();
       var np = nd ? Math.min(100, (nc / nd) * 100) : 0;
       if (fFill) fFill.style.width = np + '%';
       if (fCur) fCur.textContent = fmt(nc);
@@ -501,6 +525,7 @@
   var nativeStart = 0, nativeDur = 0, nativePausedAt = 0;
   /* عدّاد وقت محلي لوضع المشغل الأصلي (الجسر مش بيقول موضع التشغيل) */
   var nativeElapsed = 0, nativeRunStart = 0, nativeUiTimer = null;
+  var livePos = -1, liveDur = -1;   /* من جسر 1.5.5: position() */
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -587,9 +612,20 @@
       return { key: p.key, elapsed: el, dur: p.dur || 0 };
     } catch (e) { return null; }
   }
+  function hasLivePos() { return !!(window.AlbassamApp && typeof window.AlbassamApp.position === 'function'); }
+  function pollPos() {
+    if (!nativeOn || !hasLivePos()) return;
+    try {
+      var j = JSON.parse(window.AlbassamApp.position() || 'null');
+      if (!j) return;
+      if (typeof j.pos === 'number' && j.pos >= 0) livePos = j.pos;
+      if (typeof j.dur === 'number' && j.dur > 0) { liveDur = j.dur; nativeDur = j.dur / 1000; }
+      if (typeof j.playing === 'number') { nativePlaying = (j.playing === 1); if (nativePlaying) nativeMarkPlay(); else nativeMarkPause(); }
+    } catch (e) {}
+  }
   function nativeUiOn() {
     if (nativeUiTimer) return;
-    nativeUiTimer = setInterval(function () { if (nativeOn) paint(); }, 500);
+    nativeUiTimer = setInterval(function () { if (nativeOn) { pollPos(); paint(); } }, 500);
   }
   function nativeUiOff() { if (nativeUiTimer) { clearInterval(nativeUiTimer); nativeUiTimer = null; } }
 
@@ -626,7 +662,7 @@
     } catch (e) {}
     nativePlaying = true;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
-    nativeElapsed = 0; nativeRunStart = Date.now();
+    nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
