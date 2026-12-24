@@ -179,13 +179,13 @@
   /* النسبة في نص الدايرة اللي بتلف */
   function dlUi(btn, label) {
     if (!btn) return { progress: function () {}, done: function () {}, fail: function () {} };
-    var CIRC = 2 * Math.PI * 15;
+    var CIRC = 2 * Math.PI * 16;
     btn.classList.add('dlring');
     btn.classList.remove('dldone', 'dlfail');
     btn.setAttribute('aria-label', 'بيتحمّل ' + label);
     btn.innerHTML = '<svg class="rec-ring" viewBox="0 0 36 36">' +
-      '<circle class="rec-ring-bg" cx="18" cy="18" r="15"></circle>' +
-      '<circle class="rec-ring-fg" cx="18" cy="18" r="15" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + CIRC.toFixed(1) + '"></circle>' +
+      '<circle class="rec-ring-bg" cx="18" cy="18" r="16"></circle>' +
+      '<circle class="rec-ring-fg" cx="18" cy="18" r="16" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + CIRC.toFixed(1) + '"></circle>' +
       '</svg><span class="rec-ring-num">0%</span>';
     var fg = btn.querySelector('.rec-ring-fg'), num = btn.querySelector('.rec-ring-num');
     var shown = 0, target = 0, timer = 0, stopped = false;
