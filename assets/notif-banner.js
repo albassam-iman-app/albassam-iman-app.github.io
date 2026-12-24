@@ -215,11 +215,7 @@
     if (!isOff()) {
       var st = prayerStatus();
       if (st && st.armed === 0) { shown = true; buildBroken(st); }
-      else if (st && st.armed > 0 && !sessionStorage.getItem('bsm_sched_ok')) {
-        try { sessionStorage.setItem('bsm_sched_ok', '1'); } catch (e) {}
-        shown = true;
-        toast('✅ التذكيرات متبرمجة — أول واحدة: ' + (st.first || '—'));
-      }
+      /* 1.6.7: مفيش سطر تأكيد للمستخدم — بسام مش عايزه يظهر */
       return;
     }
     if (!document.body || !document.querySelector('#root')) return;
