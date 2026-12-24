@@ -95,12 +95,48 @@
     setTimeout(function () { try { location.reload(); } catch (e) {} }, 2200);
   }
 
+  /* زرار «جرّب إشعار» — بيشتغل دايماً، مش مشروط بمفتاح الإشعارات */
+  function testChip() {
+    if (document.getElementById('bsm-notif-test')) return;
+    var btn = document.createElement('button');
+    btn.id = 'bsm-notif-test';
+    btn.type = 'button';
+    css(btn, {
+      position: 'fixed', insetInlineStart: '12px', bottom: '84px', zIndex: '39',
+      background: 'rgba(13,92,74,.92)', color: '#fff', border: '0', borderRadius: '999px',
+      padding: '8px 14px', font: '600 12px Tajawal, system-ui, sans-serif',
+      boxShadow: '0 4px 14px rgba(0,0,0,.18)', cursor: 'pointer', direction: 'rtl'
+    });
+    btn.textContent = '🔔 جرّب إشعار';
+    btn.onclick = function () {
+      var sent = false;
+      try {
+        if (window.AlbassamApp && window.AlbassamApp.showNotification) {
+          window.AlbassamApp.showNotification('إشعار تجريبي من البسّام', 'لو وصلت الإشعار دي، القناة والإذن سليمين', 'albassam-test');
+          sent = true;
+        }
+      } catch (e) {}
+      btn.textContent = sent ? 'اتبعت ✓ لو ماجاش يبقى الإذن/القناة' : 'مفيش جسر إشعارات';
+      setTimeout(function () { btn.textContent = '🔔 جرّب إشعار'; }, 6000);
+    };
+    document.body.appendChild(btn);
+  }
+
   function tick() {
     if (shown) return;
     if (!isOff()) return;
     if (!document.body || !document.querySelector('#root')) return;
     shown = true;
     build();
+  }
+
+  function startChip() {
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      if (tries > 40) { clearInterval(t); return; }
+      if (document.body && document.getElementById('root')) { clearInterval(t); testChip(); }
+    }, 700);
   }
 
   function start() {
@@ -111,6 +147,6 @@
       tick();
     }, 700);
   }
-  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(start, 1200);
-  else window.addEventListener('load', function () { setTimeout(start, 1200); });
+  if (document.readyState === 'complete' || document.readyState === 'interactive') { setTimeout(start, 1200); setTimeout(startChip, 1600); }
+  else window.addEventListener('load', function () { setTimeout(start, 1200); setTimeout(startChip, 1600); });
 })();
