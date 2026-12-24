@@ -20,6 +20,21 @@
   function perm() {
     try { return (typeof Notification !== 'undefined' && Notification.permission) || 'denied'; } catch (e) { return 'denied'; }
   }
+  function prayerStatus() {
+    try { if (window.AlbassamApp && window.AlbassamApp.prayerStatus) return JSON.parse(window.AlbassamApp.prayerStatus() || 'null'); } catch (e) {}
+    return null;
+  }
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.id = 'bsm-sched-toast';
+    css(t, { position: 'fixed', insetInlineStart: '12px', insetInlineEnd: '12px', bottom: '80px', zIndex: '41',
+      background: 'rgba(13,92,74,.95)', color: '#fff', borderRadius: '14px', padding: '10px 14px',
+      font: '600 12.5px Tajawal, system-ui, sans-serif', direction: 'rtl', textAlign: 'center',
+      boxShadow: '0 6px 18px rgba(0,0,0,.18)' });
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 9000);
+  }
   function isOff() {
     try { if (sessionStorage.getItem(HIDE_KEY)) return false; } catch (e) {}
     return !settings().notif || perm() !== 'granted';
@@ -54,6 +69,37 @@
     card.querySelector('#bsm-notif-x').onclick = hide;
     card.querySelector('#bsm-notif-later').onclick = hide;
     card.querySelector('#bsm-notif-on').onclick = enable;
+    place(card);
+    setInterval(function () { place(card); }, 3000);
+  }
+
+  function buildBroken(st) {
+    var card = document.createElement('div');
+    card.id = 'bsm-notif-card';
+    css(card, { position: 'fixed', left: '12px', right: '12px', bottom: '80px', zIndex: '40',
+      background: '#fff', border: '1px solid rgba(201,169,97,.55)', borderRadius: '16px',
+      boxShadow: '0 6px 22px rgba(0,0,0,.14)', padding: '12px 14px', direction: 'rtl',
+      fontFamily: 'Tajawal, system-ui, sans-serif', color: '#123' });
+    card.innerHTML =
+      '<div style="display:flex;gap:10px;align-items:flex-start">' +
+        '<div style="font-size:20px;line-height:1">⏰</div>' +
+        '<div style="flex:1">' +
+          '<div style="font-weight:700;font-size:14px;color:#0d5c4a;margin-bottom:2px">التذكيرات مش متبرمجة</div>' +
+          '<div style="font-size:12.5px;line-height:1.5;color:#555">مواقيت الصلاة مش محمّلة' + (st.why ? ' (' + st.why + ')' : '') + '، فالأذان مش هيوصل. بنحاول تلقائيًا كل دقيقتين.</div>' +
+        '</div>' +
+        '<button id="bsm-notif-x" aria-label="إغلاق" style="background:none;border:0;font-size:18px;color:#999;cursor:pointer;padding:0 2px">×</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+        '<button id="bsm-sched-retry" style="flex:1;background:#0d5c4a;color:#fff;border:0;border-radius:999px;padding:9px 14px;font:700 13px Tajawal,sans-serif;cursor:pointer">أعد المحاولة الآن</button>' +
+      '</div>';
+    document.body.appendChild(card);
+    card.querySelector('#bsm-notif-x').onclick = hide;
+    card.querySelector('#bsm-sched-retry').onclick = function () {
+      try { if (window.AlbassamApp && window.AlbassamApp.retryPrayer) window.AlbassamApp.retryPrayer(); } catch (e) {}
+      card.remove();
+      toast('بنعيد تحميل المواقيت…');
+      setTimeout(function () { location.reload(); }, 6000);
+    };
     place(card);
     setInterval(function () { place(card); }, 3000);
   }
@@ -95,48 +141,21 @@
     setTimeout(function () { try { location.reload(); } catch (e) {} }, 2200);
   }
 
-  /* زرار «جرّب إشعار» — بيشتغل دايماً، مش مشروط بمفتاح الإشعارات */
-  function testChip() {
-    if (document.getElementById('bsm-notif-test')) return;
-    var btn = document.createElement('button');
-    btn.id = 'bsm-notif-test';
-    btn.type = 'button';
-    css(btn, {
-      position: 'fixed', insetInlineStart: '12px', bottom: '84px', zIndex: '39',
-      background: 'rgba(13,92,74,.92)', color: '#fff', border: '0', borderRadius: '999px',
-      padding: '8px 14px', font: '600 12px Tajawal, system-ui, sans-serif',
-      boxShadow: '0 4px 14px rgba(0,0,0,.18)', cursor: 'pointer', direction: 'rtl'
-    });
-    btn.textContent = '🔔 جرّب إشعار';
-    btn.onclick = function () {
-      var sent = false;
-      try {
-        if (window.AlbassamApp && window.AlbassamApp.showNotification) {
-          window.AlbassamApp.showNotification('إشعار تجريبي من البسّام', 'لو وصلت الإشعار دي، القناة والإذن سليمين', 'albassam-test');
-          sent = true;
-        }
-      } catch (e) {}
-      btn.textContent = sent ? 'اتبعت ✓ لو ماجاش يبقى الإذن/القناة' : 'مفيش جسر إشعارات';
-      setTimeout(function () { btn.textContent = '🔔 جرّب إشعار'; }, 6000);
-    };
-    document.body.appendChild(btn);
-  }
-
   function tick() {
     if (shown) return;
-    if (!isOff()) return;
+    if (!isOff()) {
+      var st = prayerStatus();
+      if (st && st.armed === 0) { shown = true; buildBroken(st); }
+      else if (st && st.armed > 0 && !sessionStorage.getItem('bsm_sched_ok')) {
+        try { sessionStorage.setItem('bsm_sched_ok', '1'); } catch (e) {}
+        shown = true;
+        toast('✅ التذكيرات متبرمجة — أول واحدة: ' + (st.first || '—'));
+      }
+      return;
+    }
     if (!document.body || !document.querySelector('#root')) return;
     shown = true;
     build();
-  }
-
-  function startChip() {
-    var tries = 0;
-    var t = setInterval(function () {
-      tries++;
-      if (tries > 40) { clearInterval(t); return; }
-      if (document.body && document.getElementById('root')) { clearInterval(t); testChip(); }
-    }, 700);
   }
 
   function start() {
@@ -147,6 +166,6 @@
       tick();
     }, 700);
   }
-  if (document.readyState === 'complete' || document.readyState === 'interactive') { setTimeout(start, 1200); setTimeout(startChip, 1600); }
-  else window.addEventListener('load', function () { setTimeout(start, 1200); setTimeout(startChip, 1600); });
+  if (document.readyState === 'complete' || document.readyState === 'interactive') { setTimeout(start, 1200); }
+  else window.addEventListener('load', function () { setTimeout(start, 1200); });
 })();
