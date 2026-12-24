@@ -42,7 +42,7 @@ html.bsm-player-on #rec-overlay .rec-body{padding-bottom:210px}
 #bsm-player-full.bfp-notext .bfp-top{justify-content:flex-end}
 #bsm-player-full .bfp-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
 #bsm-player-full .bfp-chips span{font-size:12px;padding:4px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);color:var(--text-soft)}
-#bsm-player-full .bfp-textwrap{position:relative;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px 16px;margin-bottom:18px}
+#bsm-player-full .bfp-textwrap{position:relative;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px 16px;margin-bottom:18px;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:150px}
 #bsm-player-full .bfp-textwrap.no-text{display:none}
 #bsm-player-full .bfp-textwrap.txt-off .bfp-text{display:none}
 #bsm-player-full .bfp-thead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}

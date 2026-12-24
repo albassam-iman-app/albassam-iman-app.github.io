@@ -13,7 +13,7 @@ html.rec-lock #root{visibility:hidden}
 #rec-overlay .rec-titles{flex:1;min-width:0}
 #rec-overlay .rec-titles h1{font-size:20px;font-weight:700;line-height:1.3;margin:0}
 #rec-overlay .rec-titles p{font-size:12px;opacity:.85;line-height:1.4;margin:0}
-#rec-overlay .rec-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 130px;width:100%;max-width:520px;margin:0 auto}
+#rec-overlay .rec-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 190px;width:100%;max-width:520px;margin:0 auto}
 #rec-overlay .rec-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--primary);margin:2px 4px 10px}
 #rec-overlay .rec-line{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent)}
 #rec-overlay .rec-list{display:flex;flex-direction:column;gap:10px}
