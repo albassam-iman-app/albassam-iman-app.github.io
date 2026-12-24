@@ -283,7 +283,7 @@
     mini.style.bottom = ((nav ? Math.round(nav.getBoundingClientRect().height) : 62) + 8) + 'px';
   }
 
-  function playing() { return ayahMode() ? wantPlay : !audio.paused; }
+  function playing() { return nativeOn ? nativePlaying : (ayahMode() ? wantPlay : !audio.paused); }
 
   function paint() {
     msState();
@@ -466,6 +466,54 @@
   }
 
 
+
+  /* ---------- تشغيل عبر مشغل التطبيق الأصلي (يكمل بره التطبيق) ---------- */
+  var NATIVE = !!(window.AlbassamApp && typeof window.AlbassamApp.mediaPlay === 'function');
+  var nativeOn = false, nativePlaying = false, nativeTimer = null;
+  function nativeState() {
+    try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
+  }
+  function nativeSync() {
+    if (!nativeOn) return;
+    nativePlaying = (nativeState() === 2);
+    paint();
+  }
+
+  /* الشيم جوه الـAPK بيضغط زرار الراديو تلقائيًا لما الصوت الأصلي يشتغل — بنمنع ضغطته لوحدها
+     من غير ما نمنع لمسة المستخدم الحقيقية (isTrusted) */
+  document.addEventListener('click', function (e) {
+    if (e.isTrusted || !nativeOn) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('#rd-btn, #rd')) {
+      e.stopPropagation();
+      if (e.preventDefault) e.preventDefault();
+    }
+  }, true);
+
+  function playNative(track) {
+    if (!NATIVE || !track || !track.url) return false;
+    killOthers();
+    current = track;
+    nativeOn = true;
+    try { window.AlbassamApp.mediaPlay(track.url); } catch (e) {}
+    nativePlaying = true;
+    paintTrack(); paint(); showFull();
+    if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
+    return true;
+  }
+  function nativeToggle() {
+    if (!nativeOn || !current) return;
+    try { if (nativePlaying) window.AlbassamApp.mediaPause(); else window.AlbassamApp.mediaPlay(current.url); } catch (e) {}
+    nativePlaying = !nativePlaying;
+    paint();
+  }
+  function nativeOff() {
+    if (!nativeOn) return;
+    try { window.AlbassamApp.mediaPause(); } catch (e) {}
+    nativeOn = false; nativePlaying = false;
+    if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; }
+  }
+
   function start(track) {
     killOthers();
     current = track;
@@ -506,16 +554,19 @@
 
   function toggle() {
     if (!current) return;
+    if (nativeOn) { nativeToggle(); return; }
     if (ayahMode()) { if (wantPlay) ayahPause(); else ayahResume(); return; }
     if (audio.paused) audio.play().catch(function () {}); else audio.pause();
   }
 
   function pause() {
+    if (nativeOn) { if (nativePlaying) nativeToggle(); return; }
     if (ayahMode()) { ayahPause(); return; }
     audio.pause();
   }
 
   function stop() {
+    nativeOff();
     audio.pause();
     try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
     wantPlay = false;
@@ -559,6 +610,8 @@
   window.BassamPlayer = {
     audio: audio,
     play: play,
+    playNative: playNative,
+    isNative: function () { return nativeOn; },
     open: function (track) { if (track) { current = track; paintTrack(); } showFull(); },
     expand: expand,
     collapse: function () { collapse(); },

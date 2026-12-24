@@ -141,6 +141,13 @@
     var list = trackList(sh, ver);
     var t = list[idx];
     t.list = list; t.index = idx;
+    /* جوه تطبيق الأندرويد: شغّل على المشغل الأصلي عشان تكمّل والتطبيق في الخلفية أو مقفول */
+    if (window.BassamPlayer.playNative && window.AlbassamApp && !AYAH_DIR[ver.id]) {
+      t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
+      if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
+      if (window.BassamPlayer.playNative(t)) return;
+    }
+    setTimeout(saveState, 400);
     var dir = (isItems(ver) ? null : AYAH_DIR[ver.id]);
     if (dir) {
       var sn = ver.list[idx];
@@ -365,6 +372,7 @@
     html += '</div>';
     bodyEl.innerHTML = html;
     bodyEl.scrollTop = 0;
+    saveState();
     dlOpen().then(function (c) {
       var idx = dlIndex(), gone = false;
       return Promise.all(idx.map(function (u) {
@@ -503,6 +511,50 @@
     overlay.querySelector('.rec-back').addEventListener('click', goBack);
   }
 
+
+  /* ---------- حفظ آخر مكان واسترجاعه عند فتح التطبيق ---------- */
+  var ST_KEY = 'bsm_rec_state_v1';
+  function saveState() {
+    try {
+      var opened = !!(overlay && overlay.classList.contains('rec-open'));
+      var st = {
+        t: Date.now(), open: opened, view: opened ? view : '',
+        sheikh: curSheikh ? curSheikh.id : '', ver: curVer ? curVer.id : '',
+        scroll: bodyEl ? bodyEl.scrollTop : 0
+      };
+      var cur = window.BassamPlayer && window.BassamPlayer.current && window.BassamPlayer.current();
+      if (cur && cur.key && cur.url) {
+        st.track = { key: cur.key, url: cur.url, title: cur.title, subtitle: cur.subtitle, source: cur.source, version: cur.version, surahNumber: cur.surahNumber, index: cur.index, photo: cur.photo };
+        st.playerOpen = !!(window.BassamPlayer.isOpen && window.BassamPlayer.isOpen());
+      }
+      localStorage.setItem(ST_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+  var restored = false;
+  function restoreState() {
+    if (restored) return;
+    restored = true;
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem(ST_KEY) || 'null'); } catch (e) { return; }
+    if (!st || !st.t || (Date.now() - st.t) > 7 * 864e5) return;
+    if (st.open && st.view === 'surahs' && st.sheikh) {
+      var sh = null;
+      for (var i = 0; i < D.sheikhs.length; i++) if (D.sheikhs[i].id === st.sheikh) sh = D.sheikhs[i];
+      if (sh) {
+        open();
+        renderSurahs(sh, st.ver);
+        if (st.scroll && bodyEl) bodyEl.scrollTop = st.scroll;
+      }
+    }
+    if (st.track && window.BassamPlayer && window.BassamPlayer.play) {
+      try {
+        window.BassamPlayer.play(st.track);
+        setTimeout(function () { try { window.BassamPlayer.pause(); } catch (e) {} }, 350);
+        if (st.playerOpen === false && window.BassamPlayer.collapse) window.BassamPlayer.collapse();
+      } catch (e) {}
+    }
+  }
+
   function pushState(level) {
     try { history.pushState({ bsmRec: level }, ''); } catch (e) {}
   }
@@ -512,6 +564,7 @@
 
   function open() {
     build();
+    restored = true;
     overlay.classList.add('rec-open', 'a2-open');
     if (!isOurState()) pushState(1);
     document.documentElement.classList.add('rec-lock');
@@ -520,6 +573,7 @@
 
   function close(fromHistory) {
     if (!overlay) return;
+    try { var _st = JSON.parse(localStorage.getItem(ST_KEY) || 'null') || {}; _st.open = false; _st.view = ''; localStorage.setItem(ST_KEY, JSON.stringify(_st)); } catch (e) {}
     overlay.classList.remove('rec-open', 'a2-open');
     document.documentElement.classList.remove('rec-lock');
     if (!fromHistory && isOurState()) { try { history.back(); } catch (e) {} }
@@ -558,8 +612,11 @@
   var pending = null;
   function schedule() {
     if (pending) return;
-    pending = setTimeout(function () { pending = null; injectCard(); }, 150);
+    pending = setTimeout(function () { pending = null; injectCard(); if (document.getElementById('rec-home-card') && window.BassamPlayer) restoreState(); }, 150);
   }
+
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveState(); });
+  window.addEventListener('pagehide', saveState);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
   else schedule();
