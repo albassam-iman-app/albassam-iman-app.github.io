@@ -76,9 +76,14 @@
   var TEXT_CACHE = {};
 
   /* صور الشيوخ — مصادرها ويكيميديا كومنز (Public Domain / CC0 / CC BY / Copyrighted free use)
-     51 عبدالباسط (PD)، 118 الحصري (PD)، 123 العفاسي (Copyrighted free use)،
-     31 الشريم (CC0)، 74 الحذيفي (CC BY 3.0) */
-  var PHOTO = { '51': '/assets/sheikhs/51.jpg', '118': '/assets/sheikhs/118.jpg', '123': '/assets/sheikhs/123.jpg', '31': '/assets/sheikhs/31.jpg', '74': '/assets/sheikhs/74.jpg' };
+     الصور من صورة المقال بتاع كل شيخ على ويكيبيديا/ويكيميديا كومنز (مصادر حرة) */
+  var PHOTO = {
+    '51': '/assets/sheikhs/51.jpg', '118': '/assets/sheikhs/118.jpg', '123': '/assets/sheikhs/123.jpg',
+    '31': '/assets/sheikhs/31.jpg', '74': '/assets/sheikhs/74.jpg',
+    '112': '/assets/sheikhs/112.jpg', '54': '/assets/sheikhs/54.jpg', '9': '/assets/sheikhs/9.jpg',
+    '102': '/assets/sheikhs/102.jpg', '92': '/assets/sheikhs/92.jpg', '62': '/assets/sheikhs/62.jpg',
+    '30': '/assets/sheikhs/30.jpg', '121': '/assets/sheikhs/121.jpg'
+  };
   function avatarHtml(id, cls) {
     var src = PHOTO[id];
     if (src) return '<div class="rec-avatar rec-avatar-photo ' + (cls || '') + '"><img src="' + src + '" alt="" loading="lazy" /></div>';
