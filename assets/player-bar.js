@@ -9,7 +9,7 @@
   /* وضع الآيات: Web Audio وملفات الآيات بتتجدول ورا بعض من غير أي فراغ */
   var ctx = null, gain = null;
   var bufCache = {}, chain = [], chainEnd = 0, nextIdx = 0, wantPlay = false, pendingOffset = 0, tickTimer = null, pumping = false;
-  var AHEAD = 3, CACHE_MAX = 12;
+  var AHEAD = 6, CACHE_MAX = 24;
 
   var ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -59,19 +59,38 @@
     }).catch(function () { return netBuf(url); });
   }
 
+  var inflight = {};
   function getBuf(i) {
     if (bufCache[i]) return Promise.resolve(bufCache[i]);
+    if (inflight[i]) return inflight[i];
     var a = current.ayahs[i];
     if (!a) return Promise.resolve(null);
-    return dlBuf(a.url)
+    inflight[i] = dlBuf(a.url)
       .then(function (ab) { return ab; })
       .then(function (ab) {
         var c = ac();
         if (!c) return null;
         return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); });
       })
-      .then(function (buf) { bufCache[i] = buf; pruneCache(); return buf; })
-      .catch(function () { return null; });
+      .then(function (buf) { bufCache[i] = buf; delete inflight[i]; pruneCache(); return buf; })
+      .catch(function () { delete inflight[i]; return null; });
+    return inflight[i];
+  }
+
+  /* تحميل مسبق متوازي: بنسحب كذا آية قدام في نفس الوقت عشان مايحصلش فراغ
+     لو النت بطيء. أول ما الجاية تخلص تحميل، بنحاول نجدول تاني. */
+  var FETCH_PAR = 4;
+  function prefetch() {
+    if (!ayahMode()) return;
+    var from = nextIdx, last = Math.min(current.ayahs.length - 1, nextIdx + AHEAD - 1);
+    var started = 0;
+    for (var k = from; k <= last && started < FETCH_PAR; k++) {
+      if (bufCache[k] || inflight[k]) continue;
+      started++;
+      (function (idx) {
+        getBuf(idx).then(function (b) { if (b && wantPlay && idx === nextIdx) pump(); });
+      })(k);
+    }
   }
 
   function pruneCache() {
@@ -86,31 +105,42 @@
     return n;
   }
 
-  /* بيجدول الآيات ورا بعض بالظبط: بداية كل آية = نهاية اللي قبلها */
+  /* بيجدول الآيات ورا بعض: بداية كل آية = نهاية اللي قبلها.
+     مش بنبدأ آية إلا وهي جاهزة في الذاكرة، عشان مايبقاش فيه فراغ في النص. */
   function pump() {
     if (!wantPlay || !ayahMode() || pumping) return;
+    prefetch();
     if (nextIdx >= current.ayahs.length) return;
     if (aheadCount() >= AHEAD) return;
-    pumping = true;
     var i = nextIdx;
-    getBuf(i).then(function (buf) {
-      pumping = false;
-      if (!wantPlay || !ayahMode()) return;
-      if (!buf) { nextIdx = i + 1; return pump(); }
-      var c = ac();
-      if (!c) return;
-      var off = pendingOffset || 0;
-      pendingOffset = 0;
-      var start = Math.max(c.currentTime + 0.06, chainEnd);
-      var src = c.createBufferSource();
-      src.buffer = buf;
-      src.connect(gain);
-      src.start(start, off);
-      chain.push({ i: i, start: start, dur: buf.duration - off, node: src });
-      chainEnd = start + (buf.duration - off);
-      nextIdx = i + 1;
-      pump();
-    });
+    var buf = bufCache[i];
+    if (!buf) return;
+    pumping = true;
+    var c = ac();
+    if (!c) { pumping = false; return; }
+    var off = pendingOffset || 0;
+    pendingOffset = 0;
+    var start = Math.max(c.currentTime + 0.06, chainEnd);
+    var src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(gain);
+    src.start(start, off);
+    chain.push({ i: i, start: start, dur: buf.duration - off, node: src });
+    chainEnd = start + (buf.duration - off);
+    nextIdx = i + 1;
+    pumping = false;
+    pump();
+  }
+
+  /* قبل ما نبدأ: نستنى أول آيتين يبقوا جاهزين (بحد أقصى 4 ثواني) */
+  function prewarm(from, need) {
+    var idx = [];
+    for (var k = from; k < from + need && k < current.ayahs.length; k++) idx.push(k);
+    var waiters = idx.map(function (k) { return getBuf(k).catch(function () { return null; }); });
+    return Promise.race([
+      Promise.all(waiters),
+      new Promise(function (res) { setTimeout(res, 4000); })
+    ]);
   }
 
   function stopNodes() {
@@ -146,6 +176,7 @@
         if (fRem) fRem.textContent = '-' + fmt(Math.max(0, p.dur - p.offset));
         if (mini) { var mp = mini.querySelector('.bp-progress span'); if (mp) mp.style.width = Math.round(p.ratio * 100) + '%'; }
       }
+      if (wantPlay) pump();          /* إعادة تعبئة مستمرة: من غيرها الجدولة بتقف بعد AHEAD آية */
       if (ctx && ctx.currentTime > chainEnd + 0.4 && nextIdx >= current.ayahs.length && aheadCount() === 0) {
         wantPlay = false; paint(); paintTrack();
       }
@@ -573,8 +604,11 @@
     current = track;
     if (ayahMode()) {
       textShown = true;
-      bufCache = {}; chain = []; chainEnd = 0;
-      ayahPlay(0, 0);
+      bufCache = {}; chain = []; chainEnd = 0; inflight = {};
+      paintTrack(); paint();
+      prewarm(0, 2).then(function () {
+        if (current && ayahMode()) ayahPlay(0, 0);
+      });
     } else {
       paintTrack(); paint();
       playUrl(track.url, function () { audio.play().catch(function () {}); });
@@ -678,6 +712,7 @@
     repaint: function () { paintTrack(); },
     /* للتشخيص: جدول الآيات المجدولة (بدايتها ونهايتها) */
     schedule: function () { return chain.map(function (c) { return { i: c.i, start: +c.start.toFixed(3), dur: +c.dur.toFixed(3) }; }); },
+    clock: function () { return ctx ? +ctx.currentTime.toFixed(2) : null; },
     nativeInfo: function () { return { on: nativeOn, playing: nativePlaying, dur: +nativeDur.toFixed(1), elapsed: nativeStart ? +((Date.now() - nativeStart) / 1000).toFixed(1) : 0 }; },
     buffered: function () { return Object.keys(bufCache).map(Number); }
   };
