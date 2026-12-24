@@ -155,8 +155,7 @@
     var surahNo = isItems(ver) ? (ver.list[idx] && ver.list[idx].n) : ver.list[idx];
     /* 1) ملف محفوظ جوه التطبيق (1.5.7+): فوري + أوفلاين + يكمّل في الخلفية */
     if (canNative && surahNo && window.BassamPlayer.playLocalNative) {
-      t.expectedSize = remoteSize(t.url);
-      var lp = nativeSavedPath(sh.id, ver.id, surahNo, t.url);
+      var lp = nativeSavedPath(sh.id, ver.id, surahNo);
       if (lp) {
         t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
         if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
@@ -199,40 +198,10 @@
       if (A && A.saveRecitation && url) A.saveRecitation(url, nativeName(shId, verId, n));
     } catch (e) {}
   }
-  /* 1.6.6: حجم الملف الأصلي — من كاش محلي، ولو مش معروف بنجيبه في الخلفية للمرة الجاية */
-  var RSIZE_KEY = 'bsm_rsize_v1';
-  function rsizeMap() { try { return JSON.parse(localStorage.getItem(RSIZE_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function remoteSize(url) {
-    if (!url) return 0;
-    var m = rsizeMap();
-    if (m[url] > 0) return m[url];
-    try {
-      fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
-        var n = +(r.headers.get('content-length') || 0);
-        if (n > 0) { var mm = rsizeMap(); mm[url] = n; try { localStorage.setItem(RSIZE_KEY, JSON.stringify(mm)); } catch (e) {} }
-      }).catch(function () {});
-    } catch (e) {}
-    return 0;
-  }
-  /* 1.6.6: ممنوع نشغّل ملف محلي ناقص — نقارن الحجم بالأصلي (٩٥٪ على الأقل) */
-  function nativeSavedPath(shId, verId, n, url) {
+  function nativeSavedPath(shId, verId, n) {
     try {
       var A = window.AlbassamApp;
-      if (!A) return '';
-      var nm = nativeName(shId, verId, n);
-      if (A.savedRecitationInfo) {
-        var j = null;
-        try { j = JSON.parse(A.savedRecitationInfo(nm) || 'null'); } catch (e) {}
-        if (!j || !j.path || !(j.size > 65536)) return '';
-        var want = remoteSize(url);
-        if (want > 0 && j.size < want * 0.95) {
-          try { if (A.deleteRecitation) A.deleteRecitation(nm); } catch (e) {}
-          try { if (A.saveRecitation) A.saveRecitation(url, nm); } catch (e) {}   /* ننزّلها تاني في الخلفية */
-          return '';
-        }
-        return j.path;
-      }
-      if (A.savedRecitation) return A.savedRecitation(nm) || '';
+      if (A && A.savedRecitation) return A.savedRecitation(nativeName(shId, verId, n)) || '';
     } catch (e) {}
     return '';
   }

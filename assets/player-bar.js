@@ -20,19 +20,6 @@
   var ICON_REPEAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3"/><path d="M20 6H8a4 4 0 00-4 4v1"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h12a4 4 0 004-4v-1"/></svg>';
   var ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   var ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0112 6c6.4 0 10 6 10 6a17.6 17.6 0 01-3.4 4"/><path d="M6.3 7.9A17.4 17.4 0 002 12s3.6 6 10 6a10 10 0 003.5-.6"/><path d="M9.9 10.1a3 3 0 004.2 4.2"/></svg>';
-  /* 1.6.11: أيقونتان لحالة الانتظار والفشل — الزرار بيفضل على حالة واحدة طول التحميل */
-  var ICON_SPIN = '<svg class="bp-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 019 9"/><path d="M12 21a9 9 0 01-9-9" opacity=".25"/></svg>';
-  var ICON_RETRY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 10-2.6 5.9"/><path d="M20 5.5V12h-6.2"/></svg>';
-  (function () {
-    if (document.getElementById('bp-spin-css')) return;
-    var st = document.createElement('style');
-    st.id = 'bp-spin-css';
-    st.textContent = '@keyframes bpSpin{to{transform:rotate(360deg)}}' +
-      '.bp-spin{animation:bpSpin .9s linear infinite;transform-origin:50% 50%}' +
-      '.bfp-play.bp-busy,.bp-toggle.bp-busy{opacity:.9}' +
-      '.bfp-play.bp-err,.bp-toggle.bp-err{color:#e6b455}';
-    (document.head || document.documentElement).appendChild(st);
-  })();
 
   var full = null, mini = null, current = null, loop = false, textShown = true;
   var pushed = false, selfPop = false;
@@ -311,26 +298,14 @@
     full.querySelector('.bfp-next').addEventListener('click', function () { step(1); });
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
     var seek = full.querySelector('.bfp-seek');
-    /* 1.6.8: السحب ناعم — المعاينة على الشاشة بس، والـseek مرة واحدة عند الإفلات */
-    function previewRatio(ratio) {
+    function seekRatio(ratio) {
       ratio = Math.min(1, Math.max(0, ratio));
-      var d = nativeOn ? (liveDur > 0 ? liveDur : (nativeDur > 0 ? nativeDur * 1000 : 0)) : (audio.duration ? audio.duration * 1000 : 0);
-      if (!d) return;
-      dragRatio = ratio;
-      if (fFill) fFill.style.width = (ratio * 100) + '%';
-      if (fCur) fCur.textContent = fmt(ratio * d / 1000);
-      if (fRem) fRem.textContent = '-' + fmt(Math.max(0, (d - ratio * d) / 1000));
-    }
-    function commitRatio(ratio) {
-      ratio = Math.min(1, Math.max(0, ratio));
-      dragRatio = -1;
       if (nativeOn) {
+        /* 1.5.5+: التقديم على المشغل الأصلي نفسه */
         var d = liveDur > 0 ? liveDur : (nativeDur > 0 ? nativeDur * 1000 : 0);
         if (d > 0 && window.AlbassamApp && window.AlbassamApp.seekTo) {
           try { window.AlbassamApp.seekTo(Math.round(ratio * d)); } catch (e) {}
           livePos = ratio * d;
-          smPos = ratio * d; smAt = Date.now();
-          dragUntil = Date.now() + 1500;   /* مانسمحش لقراءة قديمة ترجّع الشريط لورا */
           paint();
         }
         return;
@@ -339,38 +314,31 @@
       if (!audio.duration) return;
       audio.currentTime = ratio * audio.duration;
     }
-    function seekRatio(ratio) { previewRatio(ratio); commitRatio(ratio); }
     function ratioOf(e) {
       var r = seek.getBoundingClientRect();
       return (e.clientX - r.left) / r.width;
     }
+    seek.addEventListener('click', function (e) { seekRatio(ratioOf(e)); });
+    /* سحب الإصبع/الماوس */
     var dragging = false;
-    seek.addEventListener('click', function (e) { if (!dragging && Date.now() > clickGuardUntil) seekRatio(ratioOf(e)); });
     seek.addEventListener('pointerdown', function (e) {
       dragging = true;
       try { seek.setPointerCapture(e.pointerId); } catch (err) {}
-      previewRatio(ratioOf(e));
+      seekRatio(ratioOf(e));
     });
-    seek.addEventListener('pointermove', function (e) { if (dragging) previewRatio(ratioOf(e)); });
-    seek.addEventListener('pointerup', function (e) {
-      if (!dragging) return;
-      dragging = false;
-      commitRatio(ratioOf(e));
-      clickGuardUntil = Date.now() + 450;   /* نمنع ضغطة الـclick اللي بتيجي بعد الإفلات */
-    });
-    seek.addEventListener('pointercancel', function () { dragging = false; dragRatio = -1; });
+    seek.addEventListener('pointermove', function (e) { if (dragging) seekRatio(ratioOf(e)); });
+    seek.addEventListener('pointerup', function () { dragging = false; });
+    seek.addEventListener('pointercancel', function () { dragging = false; });
   }
 
-  /* 1.6.13: مفيش أي رسالة خطأ تقنية للمستخدم — الحالة تفضل «بيحمّل» والمحاولة مستمرة لوحدها */
-  function showRetry() { failPending(); if (fRetry) { fRetry.style.display = 'none'; fRetry.onclick = null; } }
-  function hideRetry() { btnError = false; if (fRetry) { fRetry.style.display = 'none'; fRetry.onclick = null; } }
+  function showRetry() { if (fRetry) { fRetry.style.display = 'block'; fRetry.onclick = retryNow; } }
+  function hideRetry() { if (fRetry) { fRetry.style.display = 'none'; fRetry.onclick = null; } }
   function retryNow() {
     hideRetry();
     if (!current) return;
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false;
     if (!nativeOn) { setWait(''); start(current); return; }
     nativeRetryAt = 0;
-    beginPending();
     nativeRetry('manual');
   }
 
@@ -382,64 +350,19 @@
 
   function playing() { return nativeOn ? nativePlaying : (ayahMode() ? wantPlay : !audio.paused); }
 
-  /* ---------- حالة الزرار: pending → (playing مؤكد) أو error ---------- */
-  function beginPending() {
-    pendingAt = Date.now(); playStreak = 0; btnError = false;
-    if (nativeOn) nativeWait = navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'بيحمّل…';
-    startFastPoll(); paint();
-  }
-  function failPending() {
-    pendingAt = pendingAt || Date.now(); playStreak = 0; btnError = false;
-    nativeWait = 'بيحمّل…';
-    stopFastPoll(); paint();
-  }
-  function confirmPlay() {
-    if (nativePlaying) { if (!playStreak) playStreak = Date.now(); if (btnError && !pendingAt) { btnError = false; hideRetry(); } }
-    else playStreak = 0;
-    if (pendingAt && playStreak && Date.now() - playStreak >= 1000) {
-      pendingAt = 0; playStreak = 0; btnError = false; retryGap = 4000; stopFastPoll();
-      if (pageAudioOn) handoffPage();
-    }
-  }
-  function startFastPoll() {
-    if (fastPoll) return;
-    fastPoll = setInterval(function () {
-      if (!nativeOn || !pendingAt) { stopFastPoll(); return; }
-      pollPos(); paint();
-      if (Date.now() - pendingAt > 18000 && !nativePlaying) {
-        pollPos();
-        if (!nativePlaying && liveMax <= 1000) {
-          setWait('بيحمّل…');
-        }
-      }
-    }, 500);
-  }
-  function stopFastPoll() { if (fastPoll) { clearInterval(fastPoll); fastPoll = null; } }
-  function btnIcon() {
-    if (pageAudioOn && preAudio && !preAudio.paused) return ICON_PAUSE;   /* مؤقت من الصفحة */
-    if (nativePlaying) return ICON_PAUSE;
-    if (nativeOn && current && !userPaused) return ICON_SPIN;             /* بيحاول يفتح الملف */
-    if (pendingAt > 0) return ICON_SPIN;
-    return playing() ? ICON_PAUSE : ICON_PLAY;
-  }
-  function btnErr() { return btnError && !(nativeOn && current && !userPaused); }
-
   function paint() {
     msState();
-    var icon = btnIcon();
-    if (fPlay) { fPlay.innerHTML = icon; fPlay.classList.toggle('bp-busy', pendingAt > 0); fPlay.classList.toggle('bp-err', btnErr()); }
-    if (mini) { var mt = mini.querySelector('.bp-toggle'); if (mt) { mt.innerHTML = icon; mt.classList.toggle('bp-busy', pendingAt > 0); mt.classList.toggle('bp-err', btnErr()); } }
+    var icon = playing() ? ICON_PAUSE : ICON_PLAY;
+    if (fPlay) fPlay.innerHTML = icon;
+    if (mini) mini.querySelector('.bp-toggle').innerHTML = icon;
     if (nativeOn) {
       /* الوضع الأصلي: الأرقام من الخدمة نفسها لو الجسر بيدعمها (1.5.5+)، وإلا عدّاد محلي */
       var nd = liveDur > 0 ? liveDur / 1000 : nativeDur;
-      if (dragRatio >= 0) return;                       /* بنسحب: الشريط بيتبع الإصبع */
-      if (Date.now() < dragUntil) return;                /* بعد الإفلات: ثابت لحد ما القراءة الجديدة تيجي */
-      var sm = smoothMs();
-      var nc = sm >= 0 ? sm / 1000 : (livePos >= 0 ? livePos / 1000 : nativeSecs());
+      var nc = livePos >= 0 ? livePos / 1000 : nativeSecs();
       var np = nd ? Math.min(100, (nc / nd) * 100) : 0;
       if (fFill) fFill.style.width = np + '%';
       if (fCur) fCur.textContent = fmt(nc);
-      if (fRem) fRem.textContent = nd ? ('-' + fmt(Math.max(0, nd - nc))) : '--:--';
+      if (fRem) fRem.textContent = '-' + (nd ? fmt(Math.max(0, nd - nc)) : '--:--');
       if (mini) { var nmp = mini.querySelector('.bp-progress span'); if (nmp) nmp.style.width = np + '%'; }
       if (fStatus) fStatus.textContent = nativeWait || '';
       if (mini) { var ms2 = mini.querySelector('.bp-sub'); if (ms2 && nativeWait) ms2.textContent = nativeWait; }
@@ -462,12 +385,6 @@
 
   function paintTrack() {
     if (!current) return;
-    /* 1.6.8: نجيب المدة من ميتاداتا الملف أول ما المشغل يفتح، قبل أي تشغيل */
-    if (current.url && !nativeDur && !(liveDur > 0)) {
-      probeDuration(current.url, function (d) {
-        if (!nativeDur && d > 0) { nativeDur = d; paint(); }
-      });
-    }
     msMeta();
     if (fTitle) fTitle.textContent = current.title || '';
     if (fSheikh) fSheikh.textContent = current.subtitle || '';
@@ -631,17 +548,6 @@
   /* حارس الانتظار: ممنوع «بيحمّل…» تفضل مفتوحة. 5 ثواني بدون تقدّم → إعادة محاولة،
      وبعدها 5 تانية → تشغيل جوه الصفحة (بث فوري) بدل ما يقف على شاشة تحميل. */
   var progAt = 0, liveMax = -1, retriedSlow = false, fellBack = false, probed = false;
-  /* 1.6.6 (ويب): استيفاء محلي للموضع — الشريط يمشي كل 100ms بدل ما ينطّ كل قراءة */
-  var smPos = -1, smAt = 0, smoothTimer = null;
-  /* 1.6.8: تشغيل فوري — العدّاد والشريط من مؤقت محلي من لحظة الضغط، والجسر للتصحيح بس */
-  var tapAt = 0, userPaused = false, preAudio = null, handoffTried = false;
-  var dragRatio = -1, dragUntil = 0;
-  var clickGuardUntil = 0;
-  var hideBefore = false;
-  /* 1.6.11: زرار واحد بحالة واحدة — pendingAt من لحظة الضغط لحد تأكيد playing لمدة ثانية */
-  var pendingAt = 0, playStreak = 0, btnError = false, fastPoll = null;
-  /* 1.6.12: مؤقت — لو الأصلي مابدأش في ٥ ثواني نشغّل في الصفحة فورًا ونكمل محاولات الأصلي */
-  var pageAudioOn = false, svcState = -1, retryGap = 4000, localTries = 0;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -698,7 +604,6 @@
     var saved = nativeReadPos();
     current = track;
     nativeOn = true; nativePlaying = true;
-    pendingAt = 0; playStreak = 0; btnError = false;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0; nativeErr = 0;
     nativeElapsed = (saved && (!track.key || saved.key === track.key)) ? saved.elapsed : 0;
     nativeRunStart = Date.now();
@@ -729,24 +634,6 @@
       return { key: p.key, elapsed: el, dur: p.dur || 0 };
     } catch (e) { return null; }
   }
-  /* الموضع الممهّد: آخر قراءة من الخدمة + الوقت اللي عدّى عليها (لو شغال) */
-  function smoothMs() {
-    if (smPos < 0 && !tapAt) return -1;
-    var base = smPos < 0 ? 0 : smPos;
-    var since = smPos < 0 ? (Date.now() - tapAt) : (Date.now() - smAt);
-    var est = base + (userPaused ? 0 : since);
-    if (liveDur > 0 && est > liveDur) est = liveDur;
-    return est < 0 ? 0 : est;
-  }
-  function startSmooth() {
-    if (smoothTimer) return;
-    smoothTimer = setInterval(function () {
-      if (!nativeOn || userPaused) return;
-      paint();
-    }, 100);
-  }
-  function stopSmooth() { if (smoothTimer) { clearInterval(smoothTimer); smoothTimer = null; } }
-
   function hasLivePos() { return !!(window.AlbassamApp && typeof window.AlbassamApp.position === 'function'); }
   function pollPos() {
     if (!nativeOn || !hasLivePos()) return;
@@ -760,27 +647,14 @@
         liveDur = j.dur; nativeDur = j.dur / 1000;
       }
       if (typeof j.pos === 'number' && j.pos >= 0) {
-        if (dragRatio >= 0 || Date.now() < dragUntil) { livePos = j.pos; }
-        else {
-        var estNow = smPos < 0 ? (Date.now() - tapAt) : smPos + (Date.now() - smAt);
-        if (Math.abs(estNow - j.pos) > 3000) {
-          smPos = j.pos; smAt = Date.now();       /* فرق كبير → snap على القراءة الحقيقية */
-        } else if (Math.abs(estNow - j.pos) > 900) {
-          smPos = j.pos; smAt = Date.now();       /* تصحيح هادي */
-        }
-        }
         livePos = j.pos;
         if (livePos > liveMax + 800) { liveMax = livePos; progAt = Date.now(); retriedSlow = false; if (livePos > 1500) hideRetry(); }
       }
       if (typeof j.playing === 'number') {
         nativePlaying = (j.playing === 1);
-        confirmPlay();
-        if (pageAudioOn && playStreak && Date.now() - playStreak >= 1000) handoffPage();
-        if (nativePlaying) maybeHandoff();
         if (nativePlaying) { nativeMarkPlay(); if (nativeWait) nativeWait = ''; } else nativeMarkPause();
       }
       var st = typeof j.state === 'number' ? j.state : -1;
-      svcState = st;
       if (st === 3) { setWait('بيحمّل…'); nativeRetry('error'); return; }
       if (st === 1) { if (!nativeWait) setWait('بيحمّل…'); }
       else if (st === 2) { if (nativeWait) nativeWait = ''; }
@@ -794,82 +668,42 @@
         probeDuration(current.url, function (d) { if (nativeOn && !nativeDur) { nativeDur = d; paint(); } });
       }
       /* حد أقصى للانتظار: ممنوع «بيحمّل…» تفضل مفتوحة */
-      if (preAudio && !preAudio.paused && preAudio.currentTime > 0 && nativeWait) { nativeWait = ''; paint(); }
       var idle = (Date.now() - progAt) / 1000;
       if (fellBack) { /* خلاص شغّلناها جوه الصفحة */ }
-      else if (liveMax <= 1000 && idle > 6) {
+      else if (liveMax <= 1000 && idle > 4) {
         if (!retriedSlow) {
           retriedSlow = true; progAt = Date.now();
           setWait('الشبكة بطيئة… بنجرّب تاني');
           nativeRetry('slow');
         } else {
-          pollPos();                                   /* قراءة أخيرة قبل ما نعلن الفشل */
-          if (liveMax > 1000 || nativePlaying) { progAt = Date.now(); }
-          else { fellBack = true; nativeFallback(); }
+          fellBack = true;
+          setWait('الشبكة بطيئة… بنشغّلها من غير المشغل');
+          nativeFallback();
         }
       } else if (liveMax > 1000 && !nativePlaying && idle > 20) {
-        setWait(navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'بيحمّل…');
+        setWait(navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'النت بطيء… اضغط إعادة المحاولة');
         if (navigator.onLine !== false) showRetry();
       }
     } catch (e) {}
   }
   /* حالة «مستني النت» + إعادة محاولة تلقائية (المشغل مايقفلش ولا يرجع للحالة الأولى) */
-  /* صوت مؤقت من الصفحة (جوه التطبيق) لحد ما المشغل الأصلي يبدأ */
-  function pageFallbackStart(track) {
-    if (!track || !track.url || ayahMode()) return;
-
-    if (pageAudioOn && preAudio && !preAudio.paused) return;
-    try {
-      if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} }
-      preAudio = new Audio();
-      preAudio.preload = 'auto';
-      preAudio.src = track.url;
-      preAudio.play().catch(function () {});
-      pageAudioOn = true;
-      setWait('');
-    } catch (e) { pageAudioOn = false; }
-    paint();
-  }
-  function handoffPage() {
-    if (!pageAudioOn) return;
-    var at = 0;
-    try { at = Math.max(0, Math.round((preAudio && preAudio.currentTime || 0) * 1000)); } catch (e) {}
-    pageAudioOn = false;
-    if (at > 800 && window.AlbassamApp.seekTo) { try { window.AlbassamApp.seekTo(at); } catch (e) {} }
-    setTimeout(function () {
-      try { if (preAudio) { preAudio.pause(); preAudio.src = ''; } } catch (e) {}
-      preAudio = null;
-      setWait('');
-      paint();
-    }, 700);
-    smPos = at; smAt = Date.now();
-  }
-
   function setWait(msg) {
-    /* بعد الفشل الرسالة تفضل «إعادة المحاولة» — مش ترجع لـ«بيحمّل…» */
-    if (btnError) btnError = false;   /* 1.6.13: مفيش حالة خطأ ظاهرة */
     nativeWait = msg || '';
     paint();
   }
   function nativeRetry(reason) {
     if (!nativeOn || !current || !current.url) return;
     var now = Date.now();
-    /* 1.6.12: الخدمة لسه بتحضّر الملف — أي أمر تشغيل جديد بيقطع التحضير ويبدأ من الصفر،
-       فنسيبها في حالها (ده اللي كان بيخلّي سور الملف الكبير ما تبدأش خالص). */
-    if (svcState === 1 && now - progAt < 25000) return;
-    if (now - nativeRetryAt < retryGap) return;   /* مش هنغرق الخدمة بمحاولات */
-    retryGap = Math.min(30000, retryGap * 2);
+    if (now - nativeRetryAt < 4000) return;   /* مش هنغرق الخدمة بمحاولات */
     nativeRetryAt = now;
     var resumeAt = livePos > 2000 ? livePos : 0;
     if (navigator.onLine === false) { setWait('مستني النت… هيكمّل لوحده أول ما يرجع'); return; }
     setWait('بيحمّل…');
     try {
-      if (nativeLocalPath && window.AlbassamApp.playLocal && localTries < 2) {
-        localTries++;
+      if (nativeLocalPath && window.AlbassamApp.playLocal) {
         window.AlbassamApp.playLocal(nativeLocalPath, nativeTitle(current), current.subtitle || '');
         nativeMarkPlay();
       } else if (window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation) {
-        if (nativeLocalPath && localTries >= 2) nativeLocalPath = '';   /* الملف المحفوظ مش بيفتح → نجرب البث */
         window.AlbassamApp.mediaPlayRecitation(current.url, nativeTitle(current), current.subtitle || '');
         nativeMarkPlay();
         if (resumeAt) setTimeout(function () {
@@ -889,62 +723,13 @@
     if (ttl && !/^\u0633\u0648\u0631\u0629\s/.test(ttl)) ttl = '\u0633\u0648\u0631\u0629 ' + ttl;
     return ttl;
   }
-  /* 1.6.9: قبل ما الصفحة تتوقف (الخروج من التطبيق) — نسلّم الصوت للأصلي على نفس الموضع */
-  function handoffOnHide() {
-    try {
-      if (!preAudio || preAudio.paused || !current || !current.url) return;
-      if (!(window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation)) return;
-      var at = Math.max(0, Math.round((preAudio.currentTime || 0) * 1000));
-      hideBefore = true;
-      window.AlbassamApp.mediaPlayRecitation(current.url, nativeTitle(current), current.subtitle || '');
-      nativeOn = true; nativePlaying = true; userPaused = false;
-      if (!nativeDur) probeDuration(current.url, function (d) { if (nativeOn) nativeDur = d; });
-      smPos = at; smAt = Date.now(); progAt = Date.now();
-      if (at > 800 && window.AlbassamApp.seekTo) setTimeout(function () { try { window.AlbassamApp.seekTo(at); } catch (e) {} }, 900);
-      handoffTried = true;
-      nativeUiOn();
-      /* نسيب 800ms قبل ما نوقف صوت الصفحة عشان أمر التشغيل يلحق يوصل */
-      setTimeout(function () {
-        try { if (preAudio) { preAudio.pause(); preAudio.src = ''; } } catch (e) {}
-        preAudio = null;
-      }, 800);
-      if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
-    } catch (e) {}
-  }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { handoffOnHide(); keepNativeAlive(); } });
-  function keepNativeAlive() {
-    try {
-      if (!nativeOn || !current || !current.url) return;
-      if (!(window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation)) return;
-      if (nativePlaying && livePos > 500) return;     /* شغال فعلًا — مانلمسش */
-      window.AlbassamApp.mediaPlayRecitation(current.url, nativeTitle(current), current.subtitle || '');
-    } catch (e) {}
-  }
-  window.addEventListener('pagehide', handoffOnHide);
-
   function nativeUiOn() {
     if (nativeUiTimer) return;
-    /* قراءة سريعة للموضع (180ms) وهي شغالة وقدام المستخدم، وأبطأ في الخلفية أو من غير نت */
-    var slowTick = 0;
-    nativeUiTimer = setInterval(function () {
-      if (!nativeOn) return;
-      var fast = nativePlaying && document.visibilityState !== 'hidden' && navigator.onLine !== false;
-      slowTick++;
-      if (fast || slowTick % 4 === 0) pollPos();
-      paint();
-    }, 180);
+    nativeUiTimer = setInterval(function () { if (nativeOn) { pollPos(); paint(); } }, 500);
   }
-  function nativeUiOff() { if (nativeUiTimer) { clearInterval(nativeUiTimer); nativeUiTimer = null; } stopSmooth(); }
-  /* nativeUiOff بينده وقت الإيقاف الكامل */
+  function nativeUiOff() { if (nativeUiTimer) { clearInterval(nativeUiTimer); nativeUiTimer = null; } }
 
   function nativeFallback() {
-    /* 1.6.11: جوه التطبيق مفيش صوت من الصفحة خالص — لو الأصلي فشل نعلن خطأ وإعادة محاولة،
-       مش نرجّع للصفحة (صوتها بيموت لما المستخدم يخرج). */
-    if (window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation) {
-      pageFallbackStart(current);                 /* يسمع فورًا من الصفحة */
-      if (!pageAudioOn) setWait('بيحمّل…');
-      return;
-    }
     var t = current;
     nativeWait = ''; hideRetry();
     nativeOn = false; nativePlaying = false;
@@ -976,29 +761,12 @@
         window.AlbassamApp.mediaPlayRecitation(track.url, ttl, track.subtitle || '');
       } else window.AlbassamApp.mediaPlay(track.url);
     } catch (e) {}
-    nativePlaying = false;   /* 1.6.13: مفيش تفاؤل — الحالة بتيجي من الخدمة بس */
+    nativePlaying = true;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
     nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
     expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = '';
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
-    smPos = -1; tapAt = Date.now(); userPaused = false; handoffTried = false; startSmooth();
-    beginPending();
-    /* 1.6.9: الأصلي الأول (هو اللي بيكمّل في الخلفية). الصفحة fallback بس لو الأصلي مابدأش */
-    /* 1.6.10: جوه التطبيق مفيش صوت من الصفحة خالص — الأصلي بس.
-       ولو مابدأش: رسالة واضحة + زرار إعادة محاولة (بدل صوت بيموت في الخلفية). */
-    var canNativeStart = !!(window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation);
-    if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} preAudio = null; }
-    if (!canNativeStart) prestartInPage(track);
-    else {
-      /* 1.6.14: الصوت يبدأ فورًا من الصفحة (صفر انتظار)، والأصلي بيتحضّر في الخلفية بالتوازي.
-         أول ما الأصلي يشتغل ثانية كاملة: seek لنفس الموضع → تحويل → قفل صوت الصفحة. */
-      pageFallbackStart(track);
-      setTimeout(function () {
-        if (!nativeOn || !current || current.key !== (track && track.key)) return;
-        if (!pageAudioOn || !preAudio || preAudio.paused) { if (!nativePlaying) pageFallbackStart(track); }
-      }, 2500);
-    }
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
@@ -1012,65 +780,21 @@
     if (!window.AlbassamApp || !window.AlbassamApp.playLocal) return false;
     killOthers();
     current = track;
-    nativeOn = true; nativePlaying = false;
+    nativeOn = true; nativePlaying = true;
     nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
-    expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = path; localTries = 0;
+    expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = path;
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
-    beginPending();
-    /* 1.6.6: تحقق من الحجم قبل التشغيل — ملف ناقص مايتشغّلش، ونكمّل بث */
-    var started = true;
-    try {
-      if (window.AlbassamApp.playLocalChecked) {
-        started = window.AlbassamApp.playLocalChecked(path, nativeTitle(track), track.subtitle || '', track.expectedSize || 0) !== false;
-      } else {
-        window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || '');
-      }
-    } catch (e) { started = true; }
-    if (!started) { nativeOn = false; nativePlaying = false; if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; } return false; }
+    try { window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || ''); } catch (e) {}
     nativeLocalPath = path;
-    smPos = -1; smAt = Date.now(); startSmooth();
     nativeUiOn();
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
     return true;
   }
 
-  /* بدء فوري في الصفحة (بث مباشر) عشان الصوت مايستناش المشغل الأصلي */
-  function prestartInPage(track) {
-    try {
-      if (!track || !track.url || ayahMode()) return;
-      if (preAudio) { try { preAudio.pause(); } catch (e) {} preAudio = null; }
-      preAudio = new Audio();
-      preAudio.preload = 'auto';
-      preAudio.src = track.url;
-      preAudio.play().catch(function () {});
-    } catch (e) { preAudio = null; }
-  }
-  /* لما الأصلي يبقى شغّال فعلًا: نوقف الصفحة ونسلّم الموضع للأصلي */
-  function maybeHandoff() {
-    if (handoffTried || !preAudio) return;
-    if (!nativePlaying) return;
-    handoffTried = true;
-    try {
-      var at = Math.max(0, Math.round((preAudio.currentTime || 0) * 1000));
-      try { preAudio.pause(); preAudio.src = ''; } catch (e) {}
-      preAudio = null;
-      if (at > 500 && window.AlbassamApp.seekTo) window.AlbassamApp.seekTo(at);
-      smPos = at; smAt = Date.now();
-    } catch (e) {}
-  }
-
   function nativeToggle() {
     if (!nativeOn || !current) return;
-    if (pendingAt > 0) return;                       /* لسه بيحمل — ممنوع أي toggle */
-    if (btnError && !nativePlaying) { retryNow(); return; }   /* فشل: الضغط = إعادة محاولة */
-    if (pageAudioOn && preAudio) {                   /* مؤقت من الصفحة */
-      try { if (preAudio.paused) { preAudio.play().catch(function () {}); userPaused = false; } else { preAudio.pause(); userPaused = true; } } catch (e) {}
-      paint(); return;
-    }
-    userPaused = !userPaused;
-    if (preAudio) { try { userPaused ? preAudio.pause() : preAudio.play().catch(function () {}); } catch (e) {} }
     if (nativePlaying) nativePausedAt = Date.now();
     else if (nativePausedAt) { nativeStart += Date.now() - nativePausedAt; nativePausedAt = 0; }
     try {
@@ -1092,7 +816,6 @@
       else window.AlbassamApp.mediaPause();
     } catch (e) {}
     nativeOn = false; nativePlaying = false;
-    pageAudioOn = false; svcState = -1; retryGap = 4000;
     if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; }
   }
 
@@ -1155,8 +878,6 @@
   }
 
   function stop() {
-    if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} preAudio = null; }
-    userPaused = true;
     nativeOff();
     try { localStorage.removeItem('bsm_native_pos'); } catch (e) {}
     audio.pause();

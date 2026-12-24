@@ -213,7 +213,13 @@
   function tick() {
     if (shown) return;
     if (!isOff()) {
-      /* 1.6.8: لو الإشعارات مفعّلة مفيش أي بطاقة — لا تأكيد ولا «مش متبرمجة» */
+      var st = prayerStatus();
+      if (st && st.armed === 0) { shown = true; buildBroken(st); }
+      else if (st && st.armed > 0 && !sessionStorage.getItem('bsm_sched_ok')) {
+        try { sessionStorage.setItem('bsm_sched_ok', '1'); } catch (e) {}
+        shown = true;
+        toast('✅ التذكيرات متبرمجة — أول واحدة: ' + (st.first || '—'));
+      }
       return;
     }
     if (!document.body || !document.querySelector('#root')) return;
