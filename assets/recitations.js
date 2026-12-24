@@ -294,7 +294,7 @@
         var it = ver.list[r];
         html += '<div class="bassam-card rec-surah" data-name="' + norm(it.title) + '" data-num="' + it.n + '">' +
           '<div class="rec-snum rare">' + ICON_STAR + '</div>' +
-          '<div class="rec-sbody"><div class="rec-sname">' + it.title + '</div><div class="rec-smeta">' + it.note + ' • ' + it.dur + '</div></div>' +
+          '<div class="rec-sbody"><div class="rec-sname">' + it.title + '</div><div class="rec-smeta">' + it.note + (it.dur ? ' • ' + it.dur : '') + '</div></div>' +
           '<div class="rec-sbtns">' + (ver.noFile ? '' : '<button class="rec-sbtn dl" data-i="' + r + '" data-act="dl" aria-label="تحميل">' + ICON_DL + '</button>') +
           '<button class="rec-sbtn play" data-i="' + r + '" data-act="play" aria-label="تشغيل">' + ICON_PLAY + '</button></div></div>';
       }
