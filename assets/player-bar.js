@@ -20,6 +20,19 @@
   var ICON_REPEAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3"/><path d="M20 6H8a4 4 0 00-4 4v1"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h12a4 4 0 004-4v-1"/></svg>';
   var ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   var ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0112 6c6.4 0 10 6 10 6a17.6 17.6 0 01-3.4 4"/><path d="M6.3 7.9A17.4 17.4 0 002 12s3.6 6 10 6a10 10 0 003.5-.6"/><path d="M9.9 10.1a3 3 0 004.2 4.2"/></svg>';
+  /* 1.6.11: أيقونتان لحالة الانتظار والفشل — الزرار بيفضل على حالة واحدة طول التحميل */
+  var ICON_SPIN = '<svg class="bp-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 019 9"/><path d="M12 21a9 9 0 01-9-9" opacity=".25"/></svg>';
+  var ICON_RETRY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 10-2.6 5.9"/><path d="M20 5.5V12h-6.2"/></svg>';
+  (function () {
+    if (document.getElementById('bp-spin-css')) return;
+    var st = document.createElement('style');
+    st.id = 'bp-spin-css';
+    st.textContent = '@keyframes bpSpin{to{transform:rotate(360deg)}}' +
+      '.bp-spin{animation:bpSpin .9s linear infinite;transform-origin:50% 50%}' +
+      '.bfp-play.bp-busy,.bp-toggle.bp-busy{opacity:.9}' +
+      '.bfp-play.bp-err,.bp-toggle.bp-err{color:#e6b455}';
+    (document.head || document.documentElement).appendChild(st);
+  })();
 
   var full = null, mini = null, current = null, loop = false, textShown = true;
   var pushed = false, selfPop = false;
@@ -348,14 +361,15 @@
     seek.addEventListener('pointercancel', function () { dragging = false; dragRatio = -1; });
   }
 
-  function showRetry() { if (fRetry) { fRetry.style.display = 'block'; fRetry.onclick = retryNow; } }
-  function hideRetry() { if (fRetry) { fRetry.style.display = 'none'; fRetry.onclick = null; } }
+  function showRetry() { failPending(); if (fRetry) { fRetry.style.display = 'block'; fRetry.onclick = retryNow; } }
+  function hideRetry() { btnError = false; if (fRetry) { fRetry.style.display = 'none'; fRetry.onclick = null; } }
   function retryNow() {
     hideRetry();
     if (!current) return;
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false;
     if (!nativeOn) { setWait(''); start(current); return; }
     nativeRetryAt = 0;
+    beginPending();
     nativeRetry('manual');
   }
 
@@ -367,11 +381,48 @@
 
   function playing() { return nativeOn ? nativePlaying : (ayahMode() ? wantPlay : !audio.paused); }
 
+  /* ---------- حالة الزرار: pending → (playing مؤكد) أو error ---------- */
+  function beginPending() {
+    pendingAt = Date.now(); playStreak = 0; btnError = false;
+    if (nativeOn) nativeWait = navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'بيحمّل…';
+    startFastPoll(); paint();
+  }
+  function failPending() {
+    pendingAt = 0; playStreak = 0; btnError = true; nativeWait = 'المشغل مش بيبدأ — اضغط إعادة المحاولة';
+    stopFastPoll(); paint();
+  }
+  function confirmPlay() {
+    if (nativePlaying) { if (!playStreak) playStreak = Date.now(); if (btnError && !pendingAt) { btnError = false; hideRetry(); } }
+    else playStreak = 0;
+    if (pendingAt && playStreak && Date.now() - playStreak >= 1000) {
+      pendingAt = 0; playStreak = 0; btnError = false; stopFastPoll();
+    }
+  }
+  function startFastPoll() {
+    if (fastPoll) return;
+    fastPoll = setInterval(function () {
+      if (!nativeOn || !pendingAt) { stopFastPoll(); return; }
+      pollPos(); paint();
+      if (Date.now() - pendingAt > 15000 && !nativePlaying) {
+        setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
+        showRetry();
+      }
+    }, 500);
+  }
+  function stopFastPoll() { if (fastPoll) { clearInterval(fastPoll); fastPoll = null; } }
+  function btnIcon() {
+    if (pendingAt > 0) return ICON_SPIN;                    /* بيحمل */
+    if (btnError) return ICON_RETRY;                        /* فشل → إعادة محاولة */
+    if (nativeOn && current && !userPaused) return ICON_PAUSE;  /* المفروض شغال: ثابت */
+    return playing() ? ICON_PAUSE : ICON_PLAY;
+  }
+  function btnErr() { return btnError && !(nativeOn && current && !userPaused); }
+
   function paint() {
     msState();
-    var icon = playing() ? ICON_PAUSE : ICON_PLAY;
-    if (fPlay) fPlay.innerHTML = icon;
-    if (mini) mini.querySelector('.bp-toggle').innerHTML = icon;
+    var icon = btnIcon();
+    if (fPlay) { fPlay.innerHTML = icon; fPlay.classList.toggle('bp-busy', pendingAt > 0); fPlay.classList.toggle('bp-err', btnErr()); }
+    if (mini) { var mt = mini.querySelector('.bp-toggle'); if (mt) { mt.innerHTML = icon; mt.classList.toggle('bp-busy', pendingAt > 0); mt.classList.toggle('bp-err', btnErr()); } }
     if (nativeOn) {
       /* الوضع الأصلي: الأرقام من الخدمة نفسها لو الجسر بيدعمها (1.5.5+)، وإلا عدّاد محلي */
       var nd = liveDur > 0 ? liveDur / 1000 : nativeDur;
@@ -581,6 +632,8 @@
   var dragRatio = -1, dragUntil = 0;
   var clickGuardUntil = 0;
   var hideBefore = false;
+  /* 1.6.11: زرار واحد بحالة واحدة — pendingAt من لحظة الضغط لحد تأكيد playing لمدة ثانية */
+  var pendingAt = 0, playStreak = 0, btnError = false, fastPoll = null;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -637,6 +690,7 @@
     var saved = nativeReadPos();
     current = track;
     nativeOn = true; nativePlaying = true;
+    pendingAt = 0; playStreak = 0; btnError = false;
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0; nativeErr = 0;
     nativeElapsed = (saved && (!track.key || saved.key === track.key)) ? saved.elapsed : 0;
     nativeRunStart = Date.now();
@@ -712,6 +766,7 @@
       }
       if (typeof j.playing === 'number') {
         nativePlaying = (j.playing === 1);
+        confirmPlay();
         if (nativePlaying) maybeHandoff();
         if (nativePlaying) { nativeMarkPlay(); if (nativeWait) nativeWait = ''; } else nativeMarkPause();
       }
@@ -732,15 +787,15 @@
       if (preAudio && !preAudio.paused && preAudio.currentTime > 0 && nativeWait) { nativeWait = ''; paint(); }
       var idle = (Date.now() - progAt) / 1000;
       if (fellBack) { /* خلاص شغّلناها جوه الصفحة */ }
-      else if (liveMax <= 1000 && idle > 4) {
+      else if (liveMax <= 1000 && idle > 6) {
         if (!retriedSlow) {
           retriedSlow = true; progAt = Date.now();
           setWait('الشبكة بطيئة… بنجرّب تاني');
           nativeRetry('slow');
         } else {
-          fellBack = true;
-          setWait('الشبكة بطيئة… بنشغّلها من غير المشغل');
-          nativeFallback();
+          pollPos();                                   /* قراءة أخيرة قبل ما نعلن الفشل */
+          if (liveMax > 1000 || nativePlaying) { progAt = Date.now(); }
+          else { fellBack = true; nativeFallback(); }
         }
       } else if (liveMax > 1000 && !nativePlaying && idle > 20) {
         setWait(navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'النت بطيء… اضغط إعادة المحاولة');
@@ -750,6 +805,8 @@
   }
   /* حالة «مستني النت» + إعادة محاولة تلقائية (المشغل مايقفلش ولا يرجع للحالة الأولى) */
   function setWait(msg) {
+    /* بعد الفشل الرسالة تفضل «إعادة المحاولة» — مش ترجع لـ«بيحمّل…» */
+    if (btnError && msg && /بيحمّل|بنجرّب|بطيء/.test(msg)) msg = 'المشغل مش بيبدأ — اضغط إعادة المحاولة';
     nativeWait = msg || '';
     paint();
   }
@@ -834,6 +891,13 @@
   /* nativeUiOff بينده وقت الإيقاف الكامل */
 
   function nativeFallback() {
+    /* 1.6.11: جوه التطبيق مفيش صوت من الصفحة خالص — لو الأصلي فشل نعلن خطأ وإعادة محاولة،
+       مش نرجّع للصفحة (صوتها بيموت لما المستخدم يخرج). */
+    if (window.AlbassamApp && window.AlbassamApp.mediaPlayRecitation) {
+      setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
+      showRetry();
+      return;
+    }
     var t = current;
     nativeWait = ''; hideRetry();
     nativeOn = false; nativePlaying = false;
@@ -872,6 +936,7 @@
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
     smPos = -1; tapAt = Date.now(); userPaused = false; handoffTried = false; startSmooth();
+    beginPending();
     /* 1.6.9: الأصلي الأول (هو اللي بيكمّل في الخلفية). الصفحة fallback بس لو الأصلي مابدأش */
     /* 1.6.10: جوه التطبيق مفيش صوت من الصفحة خالص — الأصلي بس.
        ولو مابدأش: رسالة واضحة + زرار إعادة محاولة (بدل صوت بيموت في الخلفية). */
@@ -882,6 +947,7 @@
       setTimeout(function () {
         if (!nativeOn || !current || current.key !== (track && track.key)) return;
         if (liveMax > 1000 || nativePlaying) return;   /* شغال — مفيش رسالة */
+        if (nativeRetryAt && Date.now() - nativeRetryAt < 6000) return;   /* فيه محاولة لسه بتجري */
         setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
         showRetry();
       }, 6000);
@@ -904,6 +970,7 @@
     expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = path;
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
+    beginPending();
     try { window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || ''); } catch (e) {}
     nativeLocalPath = path;
     smPos = -1; smAt = Date.now(); startSmooth();
@@ -940,6 +1007,8 @@
 
   function nativeToggle() {
     if (!nativeOn || !current) return;
+    if (pendingAt > 0) return;                       /* لسه بيحمل — ممنوع أي toggle */
+    if (btnError && !nativePlaying) { retryNow(); return; }   /* فشل: الضغط = إعادة محاولة */
     userPaused = !userPaused;
     if (preAudio) { try { userPaused ? preAudio.pause() : preAudio.play().catch(function () {}); } catch (e) {} }
     if (nativePlaying) nativePausedAt = Date.now();
