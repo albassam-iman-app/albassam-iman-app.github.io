@@ -4,16 +4,22 @@
   window.__bsmUpd = 1;
 
   var KEY = 'bsm_upd_dismiss';
+  /* وضع معاينة في المتصفح العادي: ?updtest=1 — بيعرض نفس الشريط بالظبط، ومش بيحفظ أي حاجة */
+  var TEST = /[?&]updtest=1(&|=|$)/.test(location.search);
   var A = window.AlbassamApp;
-  /* في المتصفح مفيش تطبيق أندرويد → مفيش شريط */
-  if (!A || typeof A.mediaPlay !== 'function') return;
-  /* النسخة الجديدة (فيها الدالة دي) → مفيش شريط */
-  if (typeof A.mediaPlayRecitation === 'function') return;
+  if (!TEST) {
+    /* في المتصفح مفيش تطبيق أندرويد → مفيش شريط */
+    if (!A || typeof A.mediaPlay !== 'function') return;
+    /* النسخة الجديدة (فيها الدالة دي) → مفيش شريط */
+    if (typeof A.mediaPlayRecitation === 'function') return;
+  }
 
   function dismissed(v) {
+    if (TEST) return false;
     try { return localStorage.getItem(KEY) === v; } catch (e) { return false; }
   }
   function dismiss(v) {
+    if (TEST) return;
     try { localStorage.setItem(KEY, v); } catch (e) {}
   }
 
