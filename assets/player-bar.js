@@ -23,7 +23,7 @@
 
   var full = null, mini = null, current = null, loop = false, textShown = true;
   var pushed = false, selfPop = false;
-  var fStatus;
+  var fStatus, fRetry;
   var fTitle, fSheikh, fChips, fText, fFill, fCur, fRem, fPlay, fRepeat, fEye, fTextWrap, fAyah, fHero, fHeroTitle, fHeroSheikh, fAvatar;
 
   function fmt(t) {
@@ -260,6 +260,7 @@
         '<h2 class="bfp-title">—</h2>' +
         '<div class="bfp-sheikh">—</div>' +
         '<div class="bfp-status"></div>' +
+        '<button class="bfp-retry" style="display:none;margin:-2px auto 10px;padding:8px 18px;border:0;border-radius:999px;background:#0d5c4a;color:#fff;font:600 13px Tajawal,sans-serif;cursor:pointer">إعادة المحاولة</button>' +
         '<div class="bfp-chips"></div>' +
         '<div class="bfp-hero"><div class="bfp-hero-logo"><img src="/icon.svg" alt="" /></div><div class="bfp-hero-title">—</div><div class="bfp-hero-sheikh">—</div></div>' +
 
@@ -276,6 +277,7 @@
     fTitle = full.querySelector('.bfp-title');
     fSheikh = full.querySelector('.bfp-sheikh');
     fStatus = full.querySelector('.bfp-status');
+    fRetry = full.querySelector('.bfp-retry');
     fChips = full.querySelector('.bfp-chips');
     fText = null; fTextWrap = null; fAyah = null;
     fHero = full.querySelector('.bfp-hero');
@@ -327,6 +329,17 @@
     seek.addEventListener('pointermove', function (e) { if (dragging) seekRatio(ratioOf(e)); });
     seek.addEventListener('pointerup', function () { dragging = false; });
     seek.addEventListener('pointercancel', function () { dragging = false; });
+  }
+
+  function showRetry() { if (fRetry) { fRetry.style.display = 'block'; fRetry.onclick = retryNow; } }
+  function hideRetry() { if (fRetry) { fRetry.style.display = 'none'; fRetry.onclick = null; } }
+  function retryNow() {
+    hideRetry();
+    if (!current) return;
+    progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false;
+    if (!nativeOn) { setWait(''); start(current); return; }
+    nativeRetryAt = 0;
+    nativeRetry('manual');
   }
 
   function placeMini() {
@@ -532,6 +545,9 @@
   var nativeElapsed = 0, nativeRunStart = 0, nativeUiTimer = null;
   var livePos = -1, liveDur = -1;   /* من جسر 1.5.5: position() */
   var expectedDur = 0, nativeWait = '', nativeRetryAt = 0, nativeRetryTimer = null, nativeLocalPath = '';
+  /* حارس الانتظار: ممنوع «بيحمّل…» تفضل مفتوحة. 5 ثواني بدون تقدّم → إعادة محاولة،
+     وبعدها 5 تانية → تشغيل جوه الصفحة (بث فوري) بدل ما يقف على شاشة تحميل. */
+  var progAt = 0, liveMax = -1, retriedSlow = false, fellBack = false, probed = false;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -630,7 +646,10 @@
         if (expectedDur && Math.abs(j.dur - expectedDur) > 5000) { nativeRetry('switch'); return; }
         liveDur = j.dur; nativeDur = j.dur / 1000;
       }
-      if (typeof j.pos === 'number' && j.pos >= 0) livePos = j.pos;
+      if (typeof j.pos === 'number' && j.pos >= 0) {
+        livePos = j.pos;
+        if (livePos > liveMax + 800) { liveMax = livePos; progAt = Date.now(); retriedSlow = false; if (livePos > 1500) hideRetry(); }
+      }
       if (typeof j.playing === 'number') {
         nativePlaying = (j.playing === 1);
         if (nativePlaying) { nativeMarkPlay(); if (nativeWait) nativeWait = ''; } else nativeMarkPause();
@@ -643,6 +662,27 @@
         /* واقف من غير ما إحنا نوقف: يا إما النت قطع يا إما الخدمة وقعت */
         setWait(navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'بيحمّل…');
         nativeRetry('stopped');
+      }
+      if (!probed && liveMax > 1500 && current && current.url) {
+        probed = true;
+        probeDuration(current.url, function (d) { if (nativeOn && !nativeDur) { nativeDur = d; paint(); } });
+      }
+      /* حد أقصى للانتظار: ممنوع «بيحمّل…» تفضل مفتوحة */
+      var idle = (Date.now() - progAt) / 1000;
+      if (fellBack) { /* خلاص شغّلناها جوه الصفحة */ }
+      else if (liveMax <= 1000 && idle > 4) {
+        if (!retriedSlow) {
+          retriedSlow = true; progAt = Date.now();
+          setWait('الشبكة بطيئة… بنجرّب تاني');
+          nativeRetry('slow');
+        } else {
+          fellBack = true;
+          setWait('الشبكة بطيئة… بنشغّلها من غير المشغل');
+          nativeFallback();
+        }
+      } else if (liveMax > 1000 && !nativePlaying && idle > 20) {
+        setWait(navigator.onLine === false ? 'مستني النت… هيكمّل لوحده أول ما يرجع' : 'النت بطيء… اضغط إعادة المحاولة');
+        if (navigator.onLine !== false) showRetry();
       }
     } catch (e) {}
   }
@@ -691,6 +731,7 @@
 
   function nativeFallback() {
     var t = current;
+    nativeWait = ''; hideRetry();
     nativeOn = false; nativePlaying = false;
     if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; }
     if (!t || !t.url) return;
@@ -724,10 +765,11 @@
     nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
     nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
     expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = '';
+    progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
+    hideRetry();
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
-    probeDuration(track.url, function (d) { if (nativeOn) { nativeDur = d; if (!expectedDur) expectedDur = Math.round(d * 1000); } });
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
     return true;
@@ -741,9 +783,10 @@
     nativeOn = true; nativePlaying = true;
     nativeElapsed = 0; nativeRunStart = Date.now(); livePos = -1; liveDur = -1;
     expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = path;
+    progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
+    hideRetry();
     try { window.AlbassamApp.playLocal(path, nativeTitle(track), track.subtitle || ''); } catch (e) {}
     nativeLocalPath = path;
-    probeDuration(track.url, function (d) { if (nativeOn) { nativeDur = d; if (!expectedDur) expectedDur = Math.round(d * 1000); } });
     nativeUiOn();
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
