@@ -260,10 +260,7 @@
         '<div class="bfp-sheikh">—</div>' +
         '<div class="bfp-chips"></div>' +
         '<div class="bfp-hero"><div class="bfp-hero-logo"><img src="/icon.svg" alt="" /></div><div class="bfp-hero-title">—</div><div class="bfp-hero-sheikh">—</div></div>' +
-        '<div class="bfp-textwrap">' +
-          '<div class="bfp-thead"><button class="bfp-eye" aria-label="إخفاء النص">' + ICON_EYE + '</button><span class="bfp-ayah"></span></div>' +
-          '<div class="bfp-text"></div>' +
-        '</div>' +
+
         '<div class="bfp-seek"><div class="bfp-fill"><span class="bfp-thumb"></span></div></div>' +
         '<div class="bfp-times"><span class="bfp-rem" dir="ltr">-0:00</span><span class="bfp-cur" dir="ltr">0:00</span></div>' +
         '<div class="bfp-controls">' +
@@ -277,9 +274,7 @@
     fTitle = full.querySelector('.bfp-title');
     fSheikh = full.querySelector('.bfp-sheikh');
     fChips = full.querySelector('.bfp-chips');
-    fText = full.querySelector('.bfp-text');
-    fTextWrap = full.querySelector('.bfp-textwrap');
-    fAyah = full.querySelector('.bfp-ayah');
+    fText = null; fTextWrap = null; fAyah = null;
     fHero = full.querySelector('.bfp-hero');
     fHeroTitle = full.querySelector('.bfp-hero-title');
     fHeroSheikh = full.querySelector('.bfp-hero-sheikh');
@@ -289,7 +284,7 @@
     fRem = full.querySelector('.bfp-rem');
     fPlay = full.querySelector('.bfp-play');
     fRepeat = full.querySelector('.bfp-repeat');
-    fEye = full.querySelector('.bfp-eye');
+    fEye = null;
     full.querySelector('.bfp-collapse').addEventListener('click', function () { collapse(); });
     fPlay.addEventListener('click', toggle);
     fRepeat.addEventListener('click', function () {
@@ -297,7 +292,6 @@
     });
     full.querySelector('.bfp-next').addEventListener('click', function () { step(1); });
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
-    fEye.addEventListener('click', function () { textShown = !textShown; paintTrack(); });
     var seek = full.querySelector('.bfp-seek');
     seek.addEventListener('click', function (e) {
       var r = seek.getBoundingClientRect();
@@ -344,30 +338,17 @@
     var chips = [];
     if (current.source) chips.push('المصدر: ' + current.source);
     if (current.version) chips.push('النسخة: ' + current.version);
-    if (ayahMode()) chips.push('الآية ' + arNum((current.ai || 0) + 1) + ' / ' + arNum(current.ayahs.length));
     if (fChips) fChips.innerHTML = chips.map(function (c) { return '<span>' + c + '</span>'; }).join('');
-    var txt = ayahText();
-    var anyText = ayahMode() ? !!(current.ayahs[0] && current.ayahs[0].text) : !!current.text;
-    if (fText) fText.textContent = txt;
-    var heroOn = !anyText || !textShown;
-    if (fTextWrap) {
-      fTextWrap.classList.toggle('no-text', !anyText);
-      fTextWrap.classList.toggle('txt-off', !textShown);
-    }
-    if (fHero) fHero.classList.toggle('on', heroOn);
+    /* المشغل من غير نص آيات خالص: لوجو + اسم السورة + اسم الشيخ */
+    if (fHero) fHero.classList.add('on');
     if (fHeroTitle) fHeroTitle.textContent = current.title || '';
     if (fHeroSheikh) fHeroSheikh.textContent = current.subtitle || '';
-    if (full) full.classList.toggle('bfp-notext', heroOn);
+    if (full) full.classList.add('bfp-notext');
     if (fAvatar) {
       var src = current.photo || '/icon.svg';
       var img = fAvatar.querySelector('img');
       if (img && img.getAttribute('src') !== src) img.setAttribute('src', src);
       fAvatar.classList.toggle('photo', !!current.photo);
-    }
-    if (fAyah) fAyah.textContent = ayahMode() ? ('الآية ' + arNum((current.ai || 0) + 1) + ' من ' + arNum(current.ayahs.length)) : '';
-    if (fEye) {
-      fEye.innerHTML = textShown ? ICON_EYE : ICON_EYE_OFF;
-      fEye.setAttribute('aria-label', textShown ? 'إخفاء النص' : 'إظهار النص');
     }
     if (mini) {
       mini.querySelector('.bp-title').textContent = current.title || '';

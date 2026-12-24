@@ -148,7 +148,11 @@
        3) مش ملف محمّل — المحمّل بيتشغّل من الكاش جوه الصفحة فيشتغل أوفلاين. */
     var NA = window.AlbassamApp;
     var canNative = !!(NA && typeof NA.mediaPlayRecitation === 'function');
-    if (window.BSM_NATIVE_REC !== false && canNative && !AYAH_DIR[ver.id] && !dlHas(t.url) && window.BassamPlayer.playNative) {
+    /* 1.5.4+: كل الشيوخ بتتشغّل كملف السورة الكامل على المشغل الأصلي (يكمّل والتلفون مقفول).
+       الاستثناء الوحيد: محمّل + مفيش نت → بنشغّله جوه الصفحة من الكاش. */
+    var cached = dlHas(t.url) || (AYAH_DIR[ver.id] && dlHasSurah && dlHasSurah(ver.id, ver.list[idx]));
+    var offline = (navigator.onLine === false);
+    if (window.BSM_NATIVE_REC !== false && canNative && !(offline && cached) && window.BassamPlayer.playNative) {
       t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
       if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
       if (window.BassamPlayer.playNative(t)) return;
