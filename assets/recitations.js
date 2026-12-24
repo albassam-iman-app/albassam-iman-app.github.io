@@ -141,10 +141,14 @@
     var list = trackList(sh, ver);
     var t = list[idx];
     t.list = list; t.index = idx;
-    /* التسليم للمشغل الأصلي مقفول: المشغل الأصلي بيفشل على ملفات الأرشيف وبيرجع للراديو،
-       ومش بيقرأ الكاش (فمفيش تشغيل أوفلاين). التشغيل بقى جوه الصفحة دايمًا.
-       لو حبيت ترجّعه يومًا ما: window.BSM_NATIVE_REC = true */
-    if (window.BSM_NATIVE_REC === true && window.BassamPlayer.playNative && window.AlbassamApp && !AYAH_DIR[ver.id]) {
+    /* التسليم للمشغل الأصلي — بشروط:
+       1) لازم الدالة mediaPlayRecitation تكون موجودة (نسخة 1.5.4+). على 1.5.3 وما قبلها
+          التشغيل جوه الصفحة، لأن المشغل القديم بيقع على الراديو ومش بيقرأ الكاش.
+       2) مش وضع آية بآية (محتاج مشغل الصفحة لمزامنة النص).
+       3) مش ملف محمّل — المحمّل بيتشغّل من الكاش جوه الصفحة فيشتغل أوفلاين. */
+    var NA = window.AlbassamApp;
+    var canNative = !!(NA && typeof NA.mediaPlayRecitation === 'function');
+    if (window.BSM_NATIVE_REC !== false && canNative && !AYAH_DIR[ver.id] && !dlHas(t.url) && window.BassamPlayer.playNative) {
       t.key = t.key || (sh.id + '-' + ver.id + '-' + idx);
       if (PHOTO[sh.id]) t.photo = PHOTO[sh.id];
       if (window.BassamPlayer.playNative(t)) return;

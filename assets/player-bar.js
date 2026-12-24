@@ -472,13 +472,47 @@
   /* ---------- تشغيل عبر مشغل التطبيق الأصلي (يكمل بره التطبيق) ---------- */
   var NATIVE = !!(window.AlbassamApp && typeof window.AlbassamApp.mediaPlay === 'function');
   var nativeOn = false, nativePlaying = false, nativeTimer = null;
+  var nativeStart = 0, nativeDur = 0, nativePausedAt = 0;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
+  /* حارس المشغل الأصلي:
+     - لو الأصلي وقع في خطأ (حالة 3) نرجّع التشغيل جوه الصفحة بدل ما يفضل ميت.
+     - لما السورة تخلص، الخدمة الأصلية بتقع على الراديو (KNOWN_SOURCES) والإشعار بيفضل
+       باسم السورة — فبنوقفها بنفسنا عند نهاية المدة قبل ما الراديو يشتغل. */
+  function probeDuration(url, cb) {
+    try {
+      var a = new Audio();
+      a.preload = 'metadata';
+      a.onloadedmetadata = function () {
+        var d = a.duration;
+        try { a.src = ''; } catch (e) {}
+        if (isFinite(d) && d > 0) cb(d);
+      };
+      a.onerror = function () { try { a.src = ''; } catch (e) {} };
+      a.src = url;
+    } catch (e) {}
+  }
   function nativeSync() {
     if (!nativeOn) return;
-    nativePlaying = (nativeState() === 2);
+    var st = nativeState();
+    if (st === 3) { nativeFallback(); return; }
+    nativePlaying = (st === 2);
+    if (nativePlaying && nativeDur && !nativePausedAt && Date.now() - nativeStart > nativeDur * 1000 + 3000) {
+      /* خلصت — أوقف الأصلي قبل ما ينتقل للراديو */
+      nativeOff();
+      nativePlaying = false;
+      paint();
+      return;
+    }
     paint();
+  }
+  function nativeFallback() {
+    var t = current;
+    nativeOn = false; nativePlaying = false;
+    if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; }
+    if (!t || !t.url) return;
+    start(t);
   }
 
   /* الشيم جوه الـAPK بيضغط زرار الراديو تلقائيًا لما الصوت الأصلي يشتغل — بنمنع ضغطته لوحدها
@@ -498,16 +532,23 @@
     current = track;
     nativeOn = true;
     try {
-      if (window.AlbassamApp.mediaPlayRecitation) window.AlbassamApp.mediaPlayRecitation(track.url, track.title || '', track.subtitle || '');
-      else window.AlbassamApp.mediaPlay(track.url);
+      if (window.AlbassamApp.mediaPlayRecitation) {
+        var ttl = track.title || '';
+        if (ttl && !/^سورة\s/.test(ttl)) ttl = 'سورة ' + ttl;
+        window.AlbassamApp.mediaPlayRecitation(track.url, ttl, track.subtitle || '');
+      } else window.AlbassamApp.mediaPlay(track.url);
     } catch (e) {}
     nativePlaying = true;
+    nativeStart = Date.now(); nativeDur = 0; nativePausedAt = 0;
+    probeDuration(track.url, function (d) { if (nativeOn) nativeDur = d; });
     paintTrack(); paint(); showFull();
     if (!nativeTimer) nativeTimer = setInterval(nativeSync, 2000);
     return true;
   }
   function nativeToggle() {
     if (!nativeOn || !current) return;
+    if (nativePlaying) nativePausedAt = Date.now();
+    else if (nativePausedAt) { nativeStart += Date.now() - nativePausedAt; nativePausedAt = 0; }
     try {
       if (nativePlaying) window.AlbassamApp.mediaPause();
       else if (window.AlbassamApp.mediaPlayRecitation) window.AlbassamApp.mediaPlayRecitation(current.url, current.title || '', current.subtitle || '');
@@ -518,7 +559,11 @@
   }
   function nativeOff() {
     if (!nativeOn) return;
-    try { window.AlbassamApp.mediaPause(); } catch (e) {}
+    /* الإغلاق بيوقف المشغل الأصلي ويشيل الإشعار (مش مجرد pause) */
+    try {
+      if (window.AlbassamApp.mediaStop) window.AlbassamApp.mediaStop();
+      else window.AlbassamApp.mediaPause();
+    } catch (e) {}
     nativeOn = false; nativePlaying = false;
     if (nativeTimer) { clearInterval(nativeTimer); nativeTimer = null; }
   }
@@ -633,6 +678,7 @@
     repaint: function () { paintTrack(); },
     /* للتشخيص: جدول الآيات المجدولة (بدايتها ونهايتها) */
     schedule: function () { return chain.map(function (c) { return { i: c.i, start: +c.start.toFixed(3), dur: +c.dur.toFixed(3) }; }); },
+    nativeInfo: function () { return { on: nativeOn, playing: nativePlaying, dur: +nativeDur.toFixed(1), elapsed: nativeStart ? +((Date.now() - nativeStart) / 1000).toFixed(1) : 0 }; },
     buffered: function () { return Object.keys(bufCache).map(Number); }
   };
 })();
