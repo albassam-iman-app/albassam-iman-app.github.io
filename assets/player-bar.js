@@ -403,9 +403,12 @@
     fastPoll = setInterval(function () {
       if (!nativeOn || !pendingAt) { stopFastPoll(); return; }
       pollPos(); paint();
-      if (Date.now() - pendingAt > 15000 && !nativePlaying) {
-        setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
-        showRetry();
+      if (Date.now() - pendingAt > 18000 && !nativePlaying) {
+        pollPos();
+        if (!nativePlaying && liveMax <= 1000) {
+          setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
+          showRetry();
+        }
       }
     }, 500);
   }
@@ -946,11 +949,12 @@
     else {
       setTimeout(function () {
         if (!nativeOn || !current || current.key !== (track && track.key)) return;
-        if (liveMax > 1000 || nativePlaying) return;   /* شغال — مفيش رسالة */
-        if (nativeRetryAt && Date.now() - nativeRetryAt < 6000) return;   /* فيه محاولة لسه بتجري */
+        pollPos();                                       /* قراءة حقيقية قبل أي إعلان فشل */
+        if (liveMax > 1000 || nativePlaying) return;     /* شغال — مفيش رسالة */
+        if (nativeRetryAt && Date.now() - nativeRetryAt < 8000) return;   /* فيه محاولة لسه بتجري */
         setWait('المشغل مش بيبدأ — اضغط إعادة المحاولة');
         showRetry();
-      }, 6000);
+      }, 12000);
     }
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
