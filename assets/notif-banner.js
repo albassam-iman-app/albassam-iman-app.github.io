@@ -41,7 +41,7 @@
         '<div style="font-size:20px;line-height:1">🔔</div>' +
         '<div style="flex:1">' +
           '<div style="font-weight:700;font-size:14px;color:#0d5c4a;margin-bottom:2px">الإشعارات مقفولة</div>' +
-          '<div style="font-size:12.5px;line-height:1.5;color:#555">فعّلها عشان الأذان وتذكيرات الأذكار توصل في ميعادها.</div>' +
+          '<div style="font-size:12.5px;line-height:1.5;color:#555">فعّل الإشعارات عشان يوصلك الأذان في ميعاده والأذكار</div>' +
         '</div>' +
         '<button id="bsm-notif-x" aria-label="إغلاق" style="background:none;border:0;font-size:18px;color:#999;cursor:pointer;padding:0 2px">×</button>' +
       '</div>' +
