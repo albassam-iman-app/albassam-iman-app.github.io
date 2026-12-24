@@ -298,14 +298,26 @@
     full.querySelector('.bfp-next').addEventListener('click', function () { step(1); });
     full.querySelector('.bfp-prev').addEventListener('click', function () { step(-1); });
     var seek = full.querySelector('.bfp-seek');
-    function seekRatio(ratio) {
+    /* 1.6.8: السحب ناعم — المعاينة على الشاشة بس، والـseek مرة واحدة عند الإفلات */
+    function previewRatio(ratio) {
       ratio = Math.min(1, Math.max(0, ratio));
+      var d = nativeOn ? (liveDur > 0 ? liveDur : (nativeDur > 0 ? nativeDur * 1000 : 0)) : (audio.duration ? audio.duration * 1000 : 0);
+      if (!d) return;
+      dragRatio = ratio;
+      if (fFill) fFill.style.width = (ratio * 100) + '%';
+      if (fCur) fCur.textContent = fmt(ratio * d / 1000);
+      if (fRem) fRem.textContent = '-' + fmt(Math.max(0, (d - ratio * d) / 1000));
+    }
+    function commitRatio(ratio) {
+      ratio = Math.min(1, Math.max(0, ratio));
+      dragRatio = -1;
       if (nativeOn) {
-        /* 1.5.5+: التقديم على المشغل الأصلي نفسه */
         var d = liveDur > 0 ? liveDur : (nativeDur > 0 ? nativeDur * 1000 : 0);
         if (d > 0 && window.AlbassamApp && window.AlbassamApp.seekTo) {
           try { window.AlbassamApp.seekTo(Math.round(ratio * d)); } catch (e) {}
           livePos = ratio * d;
+          smPos = ratio * d; smAt = Date.now();
+          dragUntil = Date.now() + 1500;   /* مانسمحش لقراءة قديمة ترجّع الشريط لورا */
           paint();
         }
         return;
@@ -314,21 +326,26 @@
       if (!audio.duration) return;
       audio.currentTime = ratio * audio.duration;
     }
+    function seekRatio(ratio) { previewRatio(ratio); commitRatio(ratio); }
     function ratioOf(e) {
       var r = seek.getBoundingClientRect();
       return (e.clientX - r.left) / r.width;
     }
-    seek.addEventListener('click', function (e) { seekRatio(ratioOf(e)); });
-    /* سحب الإصبع/الماوس */
     var dragging = false;
+    seek.addEventListener('click', function (e) { if (!dragging && Date.now() > clickGuardUntil) seekRatio(ratioOf(e)); });
     seek.addEventListener('pointerdown', function (e) {
       dragging = true;
       try { seek.setPointerCapture(e.pointerId); } catch (err) {}
-      seekRatio(ratioOf(e));
+      previewRatio(ratioOf(e));
     });
-    seek.addEventListener('pointermove', function (e) { if (dragging) seekRatio(ratioOf(e)); });
-    seek.addEventListener('pointerup', function () { dragging = false; });
-    seek.addEventListener('pointercancel', function () { dragging = false; });
+    seek.addEventListener('pointermove', function (e) { if (dragging) previewRatio(ratioOf(e)); });
+    seek.addEventListener('pointerup', function (e) {
+      if (!dragging) return;
+      dragging = false;
+      commitRatio(ratioOf(e));
+      clickGuardUntil = Date.now() + 450;   /* نمنع ضغطة الـclick اللي بتيجي بعد الإفلات */
+    });
+    seek.addEventListener('pointercancel', function () { dragging = false; dragRatio = -1; });
   }
 
   function showRetry() { if (fRetry) { fRetry.style.display = 'block'; fRetry.onclick = retryNow; } }
@@ -358,12 +375,14 @@
     if (nativeOn) {
       /* الوضع الأصلي: الأرقام من الخدمة نفسها لو الجسر بيدعمها (1.5.5+)، وإلا عدّاد محلي */
       var nd = liveDur > 0 ? liveDur / 1000 : nativeDur;
+      if (dragRatio >= 0) return;                       /* بنسحب: الشريط بيتبع الإصبع */
+      if (Date.now() < dragUntil) return;                /* بعد الإفلات: ثابت لحد ما القراءة الجديدة تيجي */
       var sm = smoothMs();
       var nc = sm >= 0 ? sm / 1000 : (livePos >= 0 ? livePos / 1000 : nativeSecs());
       var np = nd ? Math.min(100, (nc / nd) * 100) : 0;
       if (fFill) fFill.style.width = np + '%';
       if (fCur) fCur.textContent = fmt(nc);
-      if (fRem) fRem.textContent = '-' + (nd ? fmt(Math.max(0, nd - nc)) : '--:--');
+      if (fRem) fRem.textContent = nd ? ('-' + fmt(Math.max(0, nd - nc))) : '--:--';
       if (mini) { var nmp = mini.querySelector('.bp-progress span'); if (nmp) nmp.style.width = np + '%'; }
       if (fStatus) fStatus.textContent = nativeWait || '';
       if (mini) { var ms2 = mini.querySelector('.bp-sub'); if (ms2 && nativeWait) ms2.textContent = nativeWait; }
@@ -386,6 +405,12 @@
 
   function paintTrack() {
     if (!current) return;
+    /* 1.6.8: نجيب المدة من ميتاداتا الملف أول ما المشغل يفتح، قبل أي تشغيل */
+    if (current.url && !nativeDur && !(liveDur > 0)) {
+      probeDuration(current.url, function (d) {
+        if (!nativeDur && d > 0) { nativeDur = d; paint(); }
+      });
+    }
     msMeta();
     if (fTitle) fTitle.textContent = current.title || '';
     if (fSheikh) fSheikh.textContent = current.subtitle || '';
@@ -551,6 +576,10 @@
   var progAt = 0, liveMax = -1, retriedSlow = false, fellBack = false, probed = false;
   /* 1.6.6 (ويب): استيفاء محلي للموضع — الشريط يمشي كل 100ms بدل ما ينطّ كل قراءة */
   var smPos = -1, smAt = 0, smoothTimer = null;
+  /* 1.6.8: تشغيل فوري — العدّاد والشريط من مؤقت محلي من لحظة الضغط، والجسر للتصحيح بس */
+  var tapAt = 0, userPaused = false, preAudio = null, handoffTried = false;
+  var dragRatio = -1, dragUntil = 0;
+  var clickGuardUntil = 0;
   function nativeState() {
     try { return +window.AlbassamApp.nativeState(); } catch (e) { return -1; }
   }
@@ -639,16 +668,18 @@
   }
   /* الموضع الممهّد: آخر قراءة من الخدمة + الوقت اللي عدّى عليها (لو شغال) */
   function smoothMs() {
-    if (smPos < 0) return -1;
-    var est = smPos + (nativePlaying ? (Date.now() - smAt) : 0);
+    if (smPos < 0 && !tapAt) return -1;
+    var base = smPos < 0 ? 0 : smPos;
+    var since = smPos < 0 ? (Date.now() - tapAt) : (Date.now() - smAt);
+    var est = base + (userPaused ? 0 : since);
     if (liveDur > 0 && est > liveDur) est = liveDur;
     return est < 0 ? 0 : est;
   }
   function startSmooth() {
     if (smoothTimer) return;
     smoothTimer = setInterval(function () {
-      if (!nativeOn) return;
-      if (nativePlaying) paint();
+      if (!nativeOn || userPaused) return;
+      paint();
     }, 100);
   }
   function stopSmooth() { if (smoothTimer) { clearInterval(smoothTimer); smoothTimer = null; } }
@@ -666,16 +697,21 @@
         liveDur = j.dur; nativeDur = j.dur / 1000;
       }
       if (typeof j.pos === 'number' && j.pos >= 0) {
-        if (smPos >= 0 && nativePlaying && Math.abs((smPos + (Date.now() - smAt)) - j.pos) > 3000) {
+        if (dragRatio >= 0 || Date.now() < dragUntil) { livePos = j.pos; }
+        else {
+        var estNow = smPos < 0 ? (Date.now() - tapAt) : smPos + (Date.now() - smAt);
+        if (Math.abs(estNow - j.pos) > 3000) {
           smPos = j.pos; smAt = Date.now();       /* فرق كبير → snap على القراءة الحقيقية */
-        } else {
-          smPos = j.pos; smAt = Date.now();
+        } else if (Math.abs(estNow - j.pos) > 900) {
+          smPos = j.pos; smAt = Date.now();       /* تصحيح هادي */
+        }
         }
         livePos = j.pos;
         if (livePos > liveMax + 800) { liveMax = livePos; progAt = Date.now(); retriedSlow = false; if (livePos > 1500) hideRetry(); }
       }
       if (typeof j.playing === 'number') {
         nativePlaying = (j.playing === 1);
+        if (nativePlaying) maybeHandoff();
         if (nativePlaying) { nativeMarkPlay(); if (nativeWait) nativeWait = ''; } else nativeMarkPause();
       }
       var st = typeof j.state === 'number' ? j.state : -1;
@@ -692,6 +728,7 @@
         probeDuration(current.url, function (d) { if (nativeOn && !nativeDur) { nativeDur = d; paint(); } });
       }
       /* حد أقصى للانتظار: ممنوع «بيحمّل…» تفضل مفتوحة */
+      if (preAudio && !preAudio.paused && preAudio.currentTime > 0 && nativeWait) { nativeWait = ''; paint(); }
       var idle = (Date.now() - progAt) / 1000;
       if (fellBack) { /* خلاص شغّلناها جوه الصفحة */ }
       else if (liveMax <= 1000 && idle > 4) {
@@ -800,7 +837,8 @@
     expectedDur = 0; nativeWait = ''; nativeRetryAt = 0; nativeLocalPath = '';
     progAt = Date.now(); liveMax = -1; retriedSlow = false; fellBack = false; probed = false;
     hideRetry();
-    smPos = -1; smAt = Date.now(); startSmooth();
+    smPos = -1; tapAt = Date.now(); userPaused = false; handoffTried = false; startSmooth();
+    prestartInPage(track);      /* الصوت يبدأ فورًا من الصفحة، والتسليم للأصلي بعد كده */
     nativeUiOn();
     msClear();   /* نسيب إشعار النظام هو الوحيد اللي بيتحكم */
 
@@ -828,8 +866,35 @@
     return true;
   }
 
+  /* بدء فوري في الصفحة (بث مباشر) عشان الصوت مايستناش المشغل الأصلي */
+  function prestartInPage(track) {
+    try {
+      if (!track || !track.url || ayahMode()) return;
+      if (preAudio) { try { preAudio.pause(); } catch (e) {} preAudio = null; }
+      preAudio = new Audio();
+      preAudio.preload = 'auto';
+      preAudio.src = track.url;
+      preAudio.play().catch(function () {});
+    } catch (e) { preAudio = null; }
+  }
+  /* لما الأصلي يبقى شغّال فعلًا: نوقف الصفحة ونسلّم الموضع للأصلي */
+  function maybeHandoff() {
+    if (handoffTried || !preAudio) return;
+    if (!nativePlaying) return;
+    handoffTried = true;
+    try {
+      var at = Math.max(0, Math.round((preAudio.currentTime || 0) * 1000));
+      try { preAudio.pause(); preAudio.src = ''; } catch (e) {}
+      preAudio = null;
+      if (at > 500 && window.AlbassamApp.seekTo) window.AlbassamApp.seekTo(at);
+      smPos = at; smAt = Date.now();
+    } catch (e) {}
+  }
+
   function nativeToggle() {
     if (!nativeOn || !current) return;
+    userPaused = !userPaused;
+    if (preAudio) { try { userPaused ? preAudio.pause() : preAudio.play().catch(function () {}); } catch (e) {} }
     if (nativePlaying) nativePausedAt = Date.now();
     else if (nativePausedAt) { nativeStart += Date.now() - nativePausedAt; nativePausedAt = 0; }
     try {
@@ -913,6 +978,8 @@
   }
 
   function stop() {
+    if (preAudio) { try { preAudio.pause(); preAudio.src = ''; } catch (e) {} preAudio = null; }
+    userPaused = true;
     nativeOff();
     try { localStorage.removeItem('bsm_native_pos'); } catch (e) {}
     audio.pause();
