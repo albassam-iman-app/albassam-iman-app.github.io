@@ -213,9 +213,7 @@
   function tick() {
     if (shown) return;
     if (!isOff()) {
-      var st = prayerStatus();
-      if (st && st.armed === 0) { shown = true; buildBroken(st); }
-      /* 1.6.7: مفيش سطر تأكيد للمستخدم — بسام مش عايزه يظهر */
+      /* 1.6.8: لو الإشعارات مفعّلة مفيش أي بطاقة — لا تأكيد ولا «مش متبرمجة» */
       return;
     }
     if (!document.body || !document.querySelector('#root')) return;
