@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
   <head>
-    <script>window.BSM_BUILD="2026.12.24-65";</script>
+    <script>window.BSM_BUILD="2026.12.24-66";</script>
     <meta charset="UTF-8" />
     <meta name="google-site-verification" content="3jgMTr5UiDrLhgWFdGWipygV_2H4awynDTcp0h7r_aQ" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -109,5 +109,40 @@
   <body>
     <div id="root"></div>
     <script src="/assets/backnav.js"></script>
+
+<script>
+/* تحديث الصفحة لما service worker جديد ياخد السيطرة — بشرط مفيش أي صوت شغال */
+(function(){try{
+  if(!('serviceWorker' in navigator))return;
+  var reloading=false;
+  function playing(){
+    try{
+      if(navigator.mediaSession&&navigator.mediaSession.playbackState==='playing')return true;
+      var ns=document.querySelectorAll('audio,video');
+      for(var i=0;i<ns.length;i++){
+        var m=ns[i];
+        if(!m.paused&&!m.ended&&m.readyState>0)return true;
+      }
+      if(document.querySelector('.a2-open'))return true;
+    }catch(e){}
+    return false;
+  }
+  function tryReload(){
+    if(reloading)return;
+    if(playing())return;
+    reloading=true;
+    try{location.reload();}catch(e){}
+  }
+  function arm(){
+    setTimeout(tryReload,400);
+    setInterval(tryReload,2000);
+    document.addEventListener('pause',function(){setTimeout(tryReload,800);},true);
+    document.addEventListener('ended',function(){setTimeout(tryReload,800);},true);
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')setTimeout(tryReload,1000);});
+  }
+  navigator.serviceWorker.addEventListener('controllerchange',arm);
+  navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='bsm-sw-updated')arm();});
+}catch(e){}})();
+</script>
 </body>
 </html>
