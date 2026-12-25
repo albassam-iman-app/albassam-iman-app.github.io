@@ -4,6 +4,7 @@
   'use strict';
   var KEY = 'bassam_state_v2';
   var HIDE_KEY = 'bsm_notif_banner_hidden';
+  var SEEN_KEY = 'bsm_notif_banner_seen';
   var shown = false;
 
   function settings() {
@@ -33,8 +34,37 @@
   }
   ensureDefaultOn();
 
-  function perm() {
+  function isNativeApp() {
+    try { return !!(window.AlbassamApp && window.AlbassamApp.showNotification); } catch (e) { return false; }
+  }
+  function browserPermission() {
     try { return (typeof Notification !== 'undefined' && Notification.permission) || 'denied'; } catch (e) { return 'denied'; }
+  }
+  function nativeNotificationState() {
+    try {
+      if (!isNativeApp() || typeof window.AlbassamApp.notifDiag !== 'function') return null;
+      var state = window.AlbassamApp.notifDiag();
+      if (typeof state === 'string') state = JSON.parse(state || 'null');
+      return state && typeof state === 'object' ? state : null;
+    } catch (e) { return null; }
+  }
+  function notificationsEnabled() {
+    if (!settings().notif) return false;
+    if (isNativeApp()) {
+      var state = nativeNotificationState();
+      if (!state) return false;
+      return state.enabled === true && state.permission !== 'denied' && state.permission !== 'error' && Number(state.channelImportance) > 0;
+    }
+    return browserPermission() === 'granted';
+  }
+  function offBannerSeen() {
+    try { if (localStorage.getItem(SEEN_KEY)) return true; } catch (e) {}
+    try { if (sessionStorage.getItem(HIDE_KEY)) return true; } catch (e) {}
+    return false;
+  }
+  function rememberOffBannerSeen() {
+    try { localStorage.setItem(SEEN_KEY, '1'); return; } catch (e) {}
+    try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
   }
   function prayerStatus() {
     try { if (window.AlbassamApp && window.AlbassamApp.prayerStatus) return JSON.parse(window.AlbassamApp.prayerStatus() || 'null'); } catch (e) {}
@@ -52,13 +82,18 @@
     setTimeout(function () { if (t.parentNode) t.remove(); }, 9000);
   }
   function isOff() {
-    try { if (sessionStorage.getItem(HIDE_KEY)) return false; } catch (e) {}
-    return !settings().notif || perm() !== 'granted';
+    if (offBannerSeen()) return false;
+    if (notificationsEnabled()) {
+      rememberOffBannerSeen();
+      return false;
+    }
+    return true;
   }
 
   function css(el, o) { for (var k in o) el.style[k] = o[k]; }
 
   function build() {
+    rememberOffBannerSeen();
     var card = document.createElement('div');
     card.id = 'bsm-notif-card';
     css(card, {
@@ -82,8 +117,8 @@
       '</div>';
     document.body.appendChild(card);
 
-    card.querySelector('#bsm-notif-x').onclick = hide;
-    card.querySelector('#bsm-notif-later').onclick = hide;
+    card.querySelector('#bsm-notif-x').onclick = hideOff;
+    card.querySelector('#bsm-notif-later').onclick = hideOff;
     card.querySelector('#bsm-notif-on').onclick = openSystem;
     place(card);
     setInterval(function () { place(card); }, 3000);
@@ -134,34 +169,39 @@
     try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
   }
 
+  function hideOff() {
+    var c = document.getElementById('bsm-notif-card');
+    if (c) c.remove();
+    rememberOffBannerSeen();
+  }
+
   function openSystem() {
     saveNotif();                                  /* المفتاح جوه التطبيق كمان */
-    try {
-      if (typeof Notification !== 'undefined' && Notification.requestPermission) Notification.requestPermission();
-    } catch (e) {}
-    var opened = false;
-    try {
-      if (window.AlbassamApp && window.AlbassamApp.openNotificationSettings) { window.AlbassamApp.openNotificationSettings(); opened = true; }
-    } catch (e) {}
-    if (!opened) {
-      /* الموقع في المتصفح: نطلب الإذن على طول، ولو محظور نوضّح إعدادات الموقع */
-      if (perm() === 'denied') {
-        showBlocked();
-      } else {
-        try {
-          Notification.requestPermission().then(function (r) { if (r === 'granted') { recheck(); } else { showBlocked(); } }).catch(function () { showBlocked(); });
-        } catch (e) { showBlocked(); }
+    if (isNativeApp()) {
+      var opened = false;
+      try {
+        if (window.AlbassamApp.openNotificationSettings) { window.AlbassamApp.openNotificationSettings(); opened = true; }
+      } catch (e) {}
+      var nativeCard = document.getElementById('bsm-notif-card');
+      if (nativeCard) {
+        nativeCard.innerHTML = '<div style="font-weight:700;font-size:14px;color:#0d5c4a">فعّل الإشعارات من الإعدادات</div>' +
+          '<div style="font-size:12.5px;color:#555;margin-top:4px">' + (opened ? 'فتحنا إعدادات إشعارات البسّام — فعّل «السماح بالإشعارات» وارجع للتطبيق.' : 'افتح إعدادات أندرويد → التطبيقات → البسّام → الإشعارات.') + '</div>';
       }
+      document.addEventListener('visibilitychange', recheck);
+      window.addEventListener('focus', recheck);
       return;
     }
-    var c = document.getElementById('bsm-notif-card');
-    if (c) {
-      c.innerHTML = '<div style="font-weight:700;font-size:14px;color:#0d5c4a">فعّل الإشعارات من الإعدادات</div>' +
-        '<div style="font-size:12.5px;color:#555;margin-top:4px">' + (opened ? 'فتحنا إعدادات إشعارات البسّام — فعّل «السماح بالإشعارات» وارجع للتطبيق.' : 'افتح إعدادات أندرويد → التطبيقات → البسّام → الإشعارات.') + '</div>';
+    if (browserPermission() === 'denied') {
+      showBlocked();
+      return;
     }
-    try { sessionStorage.removeItem(HIDE_KEY); } catch (e) {}
-    document.addEventListener('visibilitychange', recheck);
-    window.addEventListener('focus', recheck);
+    try {
+      if (typeof Notification !== 'undefined' && Notification.requestPermission) {
+        Notification.requestPermission().then(function (r) { if (r === 'granted') { recheck(); } else { showBlocked(); } }).catch(function () { showBlocked(); });
+      } else {
+        showBlocked();
+      }
+    } catch (e) { showBlocked(); }
   }
 
   function showBlocked() {
@@ -172,16 +212,16 @@
         '<div style="flex:1"><div style="font-weight:700;font-size:14px;color:#0d5c4a;margin-bottom:2px">الإشعارات محظورة في المتصفح</div>' +
         '<div style="font-size:12.5px;line-height:1.5;color:#555">افتح إعدادات الموقع من أيقونة القفل جنب العنوان → الإشعارات → «السماح»، وبعدها أعد تحميل الصفحة.</div></div>' +
         '<button id="bsm-notif-x" aria-label="إغلاق" style="background:none;border:0;font-size:18px;color:#999;cursor:pointer;padding:0 2px">×</button></div>';
-    c.querySelector('#bsm-notif-x').onclick = hide;
+    c.querySelector('#bsm-notif-x').onclick = hideOff;
   }
 
   function recheck() {
     if (document.visibilityState === 'hidden') return;
     setTimeout(function () {
-      if (perm() === 'granted') {
+      if (notificationsEnabled()) {
         var c = document.getElementById('bsm-notif-card');
         if (c) c.innerHTML = '<div style="font-weight:700;font-size:14px;color:#0d5c4a">تم تفعيل الإشعارات ✅</div><div style="font-size:12.5px;color:#555;margin-top:4px">الأذان والتذكيرات هيوصلوا في ميعادهم.</div>';
-        try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
+        rememberOffBannerSeen();
         setTimeout(function () { try { location.reload(); } catch (e) {} }, 2000);
       }
     }, 800);
@@ -189,12 +229,14 @@
 
   function enable() {
     saveNotif();
-    try {
-      if (typeof Notification !== 'undefined' && Notification.requestPermission) Notification.requestPermission();
-    } catch (e) {}
+    if (!isNativeApp()) {
+      try {
+        if (typeof Notification !== 'undefined' && Notification.requestPermission) Notification.requestPermission();
+      } catch (e) {}
+    }
     var ok = false;
     try {
-      if (window.AlbassamApp && window.AlbassamApp.showNotification) {
+      if (isNativeApp()) {
         window.AlbassamApp.showNotification('الإشعارات شغالة ✅', 'هنبعتلك الأذان والتذكيرات في ميعادها', 'albassam-test');
         ok = true;
       }
@@ -206,7 +248,7 @@
         (ok ? 'المفروض يوصلك إشعار تجربة دلوقتي. لو ماجاش، افتح إعدادات أندرويد → التطبيقات → البسّام → الإشعارات.' : 'دلوقتي افتح إعدادات أندرويد → التطبيقات → البسّام → الإشعارات واسمح بها.') +
         '</div>';
     }
-    try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
+    if (notificationsEnabled()) rememberOffBannerSeen();
     setTimeout(function () { try { location.reload(); } catch (e) {} }, 2200);
   }
 
