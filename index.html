@@ -105,8 +105,24 @@
       ]
     }
     </script>
+    <style id="bsm-hide-download-in-app">
+      html.bsm-installed-app a[href="/install.html"][title="تحميل التطبيق للأندرويد"],
+      html.bsm-installed-app button[title^="تثبيت التطبيق"] {
+        display: none !important;
+      }
+    </style>
 </head>
   <body>
+    <script>
+      (function () {
+        try {
+          var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            navigator.standalone === true;
+          var androidApp = !!window.AlbassamApp || /\bAlbassamApp(?:\/|$)/i.test(navigator.userAgent || '');
+          if (standalone || androidApp) document.documentElement.classList.add('bsm-installed-app');
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script src="/assets/backnav.js"></script>
 
