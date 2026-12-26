@@ -27,8 +27,29 @@
       rel="stylesheet"
     />
     <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
     {
-      "@context": "https://schema.org",
+      "@type": "Person",
+      "@id": "https://albassam-iman-app.github.io/about.html#person",
+      "name": "بسام السيد علي",
+      "alternateName": [
+        "بسام السيد"
+      ],
+      "jobTitle": "طالب بكلية الحقوق",
+      "url": "https://albassam-iman-app.github.io/about.html",
+      "alumniOf": {
+        "@type": "CollegeOrUniversity",
+        "name": "جامعة المنيا",
+        "sameAs": "https://ar.wikipedia.org/wiki/جامعة_المنيا"
+      },
+      "sameAs": [
+        "https://www.facebook.com/bassam.alsayed.2025",
+        "https://www.linkedin.com/in/bassam-alsayed-b64400363"
+      ]
+    },
+    {
       "@type": "AboutPage",
       "@id": "https://albassam-iman-app.github.io/about.html#page",
       "url": "https://albassam-iman-app.github.io/about.html",
@@ -37,22 +58,26 @@
       "isPartOf": {
         "@id": "https://albassam-iman-app.github.io/#website"
       },
-      "about": {
-        "@id": "https://albassam-iman-app.github.io/#app"
+      "about": [
+        {
+          "@id": "https://albassam-iman-app.github.io/#app"
+        },
+        {
+          "@id": "https://albassam-iman-app.github.io/about.html#person"
+        }
+      ],
+      "mainEntity": {
+        "@id": "https://albassam-iman-app.github.io/about.html#person"
       },
       "author": {
-        "@type": "Person",
-        "@id": "https://albassam-iman-app.github.io/about.html#person",
-        "name": "بسام السيد علي",
-        "sameAs": [
-          "https://www.facebook.com/bassam.alsayed.2025",
-          "https://www.linkedin.com/in/bassam-alsayed-b64400363"
-        ]
+        "@id": "https://albassam-iman-app.github.io/about.html#person"
       },
-      "creator": {
+      "publisher": {
         "@id": "https://albassam-iman-app.github.io/about.html#person"
       }
     }
+  ]
+}
     </script>
     <style>
       :root {
