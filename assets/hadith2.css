@@ -183,3 +183,6 @@
 .h2-libcat .t { font-size: 13.5px; }
 .h2-libcat:last-child { grid-column: 1 / -1; }
 .h2-podcard .h2-acts .h2-act { flex: 1 1 calc(50% - 5px); }
+
+/* محاضرات أمجد سمير: صور السلسلة مربعة، فبنعرضها كاملة في صدر المحاضرة بدل ما تتقص */
+.h2-podhero.h2-sq { object-fit: contain; background: var(--bg-soft); }

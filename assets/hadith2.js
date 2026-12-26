@@ -152,6 +152,9 @@
     h += '<button class="h2-tile wide" data-cat="__lib"><div class="ic">🎙️</div><div style="flex:1">' +
       '<div class="t">أعظم حلقات الدكتور مصطفى محمود</div>' +
       '<div class="s">مكتبة العلم والإيمان</div></div></button>';
+    h += '<button class="h2-tile wide" data-cat="__amgad"><div class="ic">🎧</div><div style="flex:1">' +
+      '<div class="t">محاضرات الشيخ د. أمجد سمير</div>' +
+      '<div class="s">دروس في العلم والسلوك</div></div></button>';
     var f = favs().length;
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
       '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
@@ -250,6 +253,8 @@
     if (view === 'fav') {
       var pf = libItems().filter(function (i) { return isFav(libFavId(i.id)); });
       if (pf.length) h += '<div class="h2-podfavhead">🎙️ حلقات محفوظة</div>' + pf.map(libCard).join('');
+      var pa = amgItems().filter(function (i) { return isFav(amgFavId(i.id)); });
+      if (pa.length) h += '<div class="h2-podfavhead">🎧 محاضرات محفوظة</div>' + pa.map(amgCard).join('');
     }
     if (!shown.length && !h) h = '<div class="h2-empty">مفيش نتائج مطابقة.</div>';
     shown.forEach(function (it) {
@@ -399,6 +404,168 @@
     page.scrollTop = 0; lastScroll = 0; lastKey = 'libitem:' + id;
   }
 
+  /* ===== مكتبة محاضرات الشيخ د. أمجد سمير (جوه قسم الأحاديث) =====
+     البيانات في assets/amgad-data.js. كل محاضرة ليها رابط لمصدرها الرسمي على amgadsamir.com. */
+  var AMG_PREFIX = 'amg:';
+  var amgCatId = null, amgGroupId = null, amgLimit = 20;
+  function amgData() { return window.BSM_AMGAD || {}; }
+  function amgItems() { var A = amgData(); return A.items ? A.items : []; }
+  function amgCats() { var A = amgData(); return A.cats ? A.cats : []; }
+  function amgById(id) {
+    var l = amgItems();
+    for (var i = 0; i < l.length; i++) { if (String(l[i].id) === String(id)) return l[i]; }
+    return null;
+  }
+  function amgFavId(id) { return AMG_PREFIX + id; }
+  function amgThumb(it) { return it.thumb || amgData().hero || ''; }
+  function amgUrl(it) { return it.url || ('https://www.amgadsamir.com/video/' + it.id); }
+  function amgCatCount(cid) {
+    return amgItems().filter(function (i) { return (i.cats || []).indexOf(cid) !== -1; }).length;
+  }
+  var amgLoading = false;
+  function ensureAmgad(cb) {
+    if (window.BSM_AMGAD && window.BSM_AMGAD.items) { cb(); return; }
+    if (amgLoading) return;
+    amgLoading = true;
+    var sc = document.createElement('script');
+    sc.src = '/assets/amgad-data.js';
+    sc.onload = function () { amgLoading = false; cb(); };
+    sc.onerror = function () { amgLoading = false; };
+    document.head.appendChild(sc);
+  }
+  function amgShare(it) {
+    var text = it.title + '\n' + (it.series || '') + '\n\n' + amgUrl(it) + '\n— من تطبيق البسّام';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'البسّام — ' + it.title, text: text, url: amgUrl(it) }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+        });
+        return;
+      } catch (e) {}
+    }
+    doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+  }
+  function amgCard(it) {
+    var fid = amgFavId(it.id), on = isFav(fid);
+    return '<div class="bassam-card h2-card h2-podcard" data-amgaditem="' + esc(it.id) + '">' +
+      '<div class="h2-podrow">' +
+      '<img class="h2-podthumb" src="' + esc(amgThumb(it)) + '" alt="" loading="lazy">' +
+      '<div class="h2-podmeta"><div class="h2-podtitle">' + esc(it.title) + '</div>' +
+      '<div class="h2-poddur">' + esc(it.series || '') + '</div></div>' +
+      '<button class="h2-fav' + (on ? ' on' : '') + '" data-amgadfav="' + esc(it.id) + '" aria-label="حفظ في المفضلة">' + (on ? '★' : '☆') + '</button>' +
+      '</div>' +
+      (it.desc ? '<div class="h2-poddesc">' + esc(it.desc) + '</div>' : '') +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(amgUrl(it)) + '" target="_blank" rel="noopener">▶ فتح المحاضرة</a>' +
+      '<button type="button" class="counter-btn h2-act" data-amgadshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '</div></div>';
+  }
+  function renderAmgadList() {
+    var box = page.querySelector('[data-list]');
+    if (!box) return;
+    var list = amgGroupId ? amgGroupItems(amgCatId, amgGroupId)
+      : amgItems().filter(function (i) { return (i.cats || []).indexOf(amgCatId) !== -1; });
+    if (!list.length) { box.innerHTML = '<div class="h2-empty">مفيش محاضرات هنا لسه.</div>'; return; }
+    var h = list.slice(0, amgLimit).map(amgCard).join('');
+    if (list.length > amgLimit) {
+      h += '<button class="h2-more" data-amgmore="1">عرض المزيد (' + ar(String(list.length - amgLimit)) + ')</button>';
+    }
+    box.innerHTML = h;
+  }
+  function renderAmgad() {
+    view = 'amgad';
+    var A = amgData();
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🎧 مكتبة المحاضرات</div></div>';
+    h += '<div class="h2-libcard">' +
+      '<img class="h2-libimg" src="' + esc(A.hero || '') + '" alt="">' +
+      '<div class="h2-libh">' + esc(A.title || 'محاضرات الشيخ د. أمجد سمير') + '</div>' +
+      (A.heroNote ? '<div class="h2-libnote">' + esc(A.heroNote) + '</div>' : '') +
+      '<div class="h2-libintro">' + esc(A.intro || '') + '</div>' +
+      '</div>';
+    h += '<div class="h2-grid h2-libcats">';
+    amgCats().forEach(function (c) {
+      h += '<button class="h2-tile h2-libcat" data-amgadcat="' + esc(c.id) + '">' +
+        '<div class="ic">' + c.icon + '</div>' +
+        '<div class="t">' + esc(c.name) + '</div>' +
+        '<div class="s">' + ar(String(amgCatCount(c.id))) + ' محاضرة</div>' +
+        '</button>';
+    });
+    h += '</div>';
+    page.innerHTML = h;
+    if (!amgItems().length) {
+      ensureAmgad(function () { if (view === 'amgad') renderAmgad(); });
+    }
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'amgad';
+  }
+  function renderAmgadCat(cid) {
+    var c = amgCats().filter(function (x) { return x.id === cid; })[0] || { name: 'محاضرات', desc: '', icon: '🎧' };
+    view = 'amgadcat'; amgCatId = cid; amgLimit = 20;
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">' + c.icon + ' ' + esc(c.name) + '</div></div>';
+    if (c.desc) h += '<div class="h2-psub">' + esc(c.desc) + '</div>';
+    if (c.groups && c.groups.length) {
+      h += '<div class="h2-count">' + ar(String(c.groups.length)) + ' مجموعات</div>';
+      h += '<div class="h2-grid h2-libcats">';
+      c.groups.forEach(function (g) {
+        h += '<button class="h2-tile h2-libcat" data-amggrp="' + esc(cid) + '|' + esc(g.id) + '">' +
+          '<div class="ic">' + (g.icon || '📖') + '</div>' +
+          '<div class="t">' + esc(g.name) + '</div>' +
+          '<div class="s">' + ar(String(amgGroupItems(cid, g.id).length)) + ' محاضرة' + (g.desc ? ' · ' + esc(g.desc) : '') + '</div>' +
+          '</button>';
+      });
+      h += '</div>';
+      page.innerHTML = h;
+      page.scrollTop = 0; lastScroll = 0; lastKey = 'amgadcat:' + cid;
+      return;
+    }
+    h += '<div class="h2-count">' + ar(String(amgCatCount(cid))) + ' محاضرة</div>';
+    h += '<div data-list="1"></div>';
+    page.innerHTML = h;
+    renderAmgadList();
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'amgadcat:' + cid;
+  }
+  function amgGroupItems(cid, gid) {
+    return amgItems().filter(function (i) {
+      return (i.cats || []).indexOf(cid) !== -1 && i.group === gid;
+    });
+  }
+  function renderAmgadGroup(cid, gid) {
+    var c = amgCats().filter(function (x) { return x.id === cid; })[0] || { name: 'محاضرات', icon: '🎧' };
+    var g = (c.groups || []).filter(function (x) { return x.id === gid; })[0] || { name: 'محاضرات', icon: '📖' };
+    view = 'amgadgrp'; amgCatId = cid; amgGroupId = gid; amgLimit = 20;
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">' + (g.icon || '📖') + ' ' + esc(g.name) + '</div></div>';
+    if (g.desc) h += '<div class="h2-psub">' + esc(g.desc) + '</div>';
+    h += '<div class="h2-count">' + ar(String(amgGroupItems(cid, gid).length)) + ' محاضرة</div>';
+    h += '<div data-list="1"></div>';
+    page.innerHTML = h;
+    renderAmgadList();
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'amgadgrp:' + cid + ':' + gid;
+  }
+  function renderAmgadItem(id) {
+    var it = amgById(id);
+    if (!it) { renderAmgad(); return; }
+    view = 'amgaditem';
+    var fid = amgFavId(it.id), on = isFav(fid);
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🎧 محاضرة</div></div>';
+    h += '<div class="bassam-card h2-card h2-podcard">' +
+      '<img class="h2-podhero' + (/sndcdn/.test(amgThumb(it)) ? ' h2-sq' : '') + '" src="' + esc(amgThumb(it)) + '" alt="">' +
+      '<div class="h2-podh">' + esc(it.title) + '</div>' +
+      '<div class="h2-podsub">' + esc(it.series || '') + ' · الموقع الرسمي</div>' +
+      '<div class="h2-podbody">' + esc(it.body || it.desc) + '</div>' +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(amgUrl(it)) + '" target="_blank" rel="noopener">▶ فتح المحاضرة</a>' +
+      '<button type="button" class="counter-btn h2-act" data-amgadshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '<button type="button" class="counter-btn h2-act" data-amgadlink="' + esc(it.id) + '">🔗 نسخ الرابط</button>' +
+      '<button type="button" class="counter-btn h2-act" data-amgadfav="' + esc(it.id) + '">' + (on ? '★ محفوظة' : '☆ حفظ') + '</button>' +
+      '</div></div>';
+    page.innerHTML = h;
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'amgaditem:' + id;
+  }
+
   function renderProphets() {
     view = 'prophets';
     page.innerHTML = window.BsmProphets ? window.BsmProphets.grid() : '';
@@ -443,7 +610,7 @@
   }
   var HD = 0;
   function pushH(st) { try { history.pushState(st, ''); HD++; } catch (e) {} }
-  function open(v, arg) {
+  function open(v, arg, arg2) {
     metrics();
     root.classList.add('h2-open');
     if (v === 'cat') { renderCat(arg); pushH({ bsm: 'h2', v: 'cat', cat: arg }); }
@@ -453,6 +620,10 @@
     else if (v === 'lib') { renderLib(); pushH({ bsm: 'h2', v: 'lib' }); }
     else if (v === 'libcat') { renderLibCat(arg); pushH({ bsm: 'h2', v: 'libcat', cat: arg }); }
     else if (v === 'libitem') { renderLibItem(arg); pushH({ bsm: 'h2', v: 'libitem', id: arg }); }
+    else if (v === 'amgad') { renderAmgad(); pushH({ bsm: 'h2', v: 'amgad' }); }
+    else if (v === 'amgadcat') { renderAmgadCat(arg); pushH({ bsm: 'h2', v: 'amgadcat', cat: arg }); }
+    else if (v === 'amgadgrp') { renderAmgadGroup(arg, arg2); pushH({ bsm: 'h2', v: 'amgadgrp', cat: arg, id: arg2 }); }
+    else if (v === 'amgaditem') { renderAmgadItem(arg); pushH({ bsm: 'h2', v: 'amgaditem', id: arg }); }
     else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
   function close() {
@@ -463,7 +634,7 @@
     var s = e.state || {};
     if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
     if (s.bsm === 'h2') {
-      HD = (s.v === 'prophet' || s.v === 'libitem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat') ? 1 : 0);
+      HD = (s.v === 'prophet' || s.v === 'libitem' || s.v === 'amgaditem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat' || s.v === 'amgad' || s.v === 'amgadcat' || s.v === 'amgadgrp') ? 1 : 0);
       if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); }
       else if (s.v === 'prophets') { renderProphets(); }
       else if (s.v === 'prophet') { renderProphet(s.id); }
@@ -471,6 +642,10 @@
       else if (s.v === 'lib') { renderLib(); }
       else if (s.v === 'libcat') { renderLibCat(s.cat); }
       else if (s.v === 'libitem') { renderLibItem(s.id); }
+      else if (s.v === 'amgad') { renderAmgad(); }
+      else if (s.v === 'amgadcat') { renderAmgadCat(s.cat); }
+      else if (s.v === 'amgadgrp') { renderAmgadGroup(s.cat, s.id); }
+      else if (s.v === 'amgaditem') { renderAmgadItem(s.id); }
       else { renderGrid(); }
       return;
     }
@@ -481,7 +656,7 @@
   function bind() {
     page.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('a[href]')) return;
-      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink]') : null;
+      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink],[data-amgadcat],[data-amgaditem],[data-amgadfav],[data-amgadshare],[data-amgadlink],[data-amgmore],[data-amggrp]') : null;
       if (!t) return;
       if (t.hasAttribute('data-retry')) { retryData(); return; }
       if (t.hasAttribute('data-copy')) {
@@ -515,12 +690,39 @@
         else t.textContent = lon ? '★' : '☆';
         return;
       }
+      if (t.hasAttribute('data-amgmore')) { amgLimit += 20; renderAmgadList(); return; }
+      if (t.hasAttribute('data-amggrp')) {
+        var gg = String(t.getAttribute('data-amggrp')).split('|');
+        open('amgadgrp', gg[0], gg[1]); return;
+      }
+      if (t.hasAttribute('data-amgadcat')) { open('amgadcat', t.getAttribute('data-amgadcat')); return; }
+      if (t.hasAttribute('data-amgaditem')) { open('amgaditem', t.getAttribute('data-amgaditem')); return; }
+      if (t.hasAttribute('data-amgadlink')) {
+        var ali = amgById(t.getAttribute('data-amgadlink'));
+        if (ali) doCopy(amgUrl(ali), function (ok) { toast(ok ? 'تم نسخ الرابط' : 'تعذّر النسخ'); });
+        return;
+      }
+      if (t.hasAttribute('data-amgadshare')) {
+        var ash = amgById(t.getAttribute('data-amgadshare'));
+        if (ash) amgShare(ash);
+        return;
+      }
+      if (t.hasAttribute('data-amgadfav')) {
+        var afid = amgFavId(t.getAttribute('data-amgadfav'));
+        toggleFav(afid);
+        var aon = isFav(afid);
+        t.classList.toggle('on', aon);
+        if (view === 'amgaditem') t.textContent = aon ? '★ محفوظة' : '☆ حفظ';
+        else t.textContent = aon ? '★' : '☆';
+        return;
+      }
       if (t.hasAttribute('data-prophet')) { open('prophet', t.getAttribute('data-prophet')); return; }
       if (t.hasAttribute('data-cat')) {
         var cv = t.getAttribute('data-cat');
         if (cv === '__prophets') { open('prophets'); return; }
         if (cv === '__names') { open('names'); return; }
         if (cv === '__lib') { open('lib'); return; }
+        if (cv === '__amgad') { open('amgad'); return; }
         open('cat', cv); return;
       }
       if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
@@ -572,6 +774,13 @@
       if (lastKey === 'lib') { open('lib'); return; }
       if (lastKey.indexOf('libcat:') === 0) { open('lib'); open('libcat', lastKey.slice(7)); return; }
       if (lastKey.indexOf('libitem:') === 0) { open('lib'); open('libitem', lastKey.slice(8)); return; }
+      if (lastKey === 'amgad') { open('amgad'); return; }
+      if (lastKey.indexOf('amgadcat:') === 0) { open('amgad'); open('amgadcat', lastKey.slice(9)); return; }
+      if (lastKey.indexOf('amgadgrp:') === 0) {
+        var kg = lastKey.slice(9).split(':');
+        open('amgad'); open('amgadcat', kg[0]); open('amgadgrp', kg[0], kg[1]); return;
+      }
+      if (lastKey.indexOf('amgaditem:') === 0) { open('amgad'); open('amgaditem', lastKey.slice(10)); return; }
       open('grid');
       ensureData();
     } else if (!sec && openNow) {
