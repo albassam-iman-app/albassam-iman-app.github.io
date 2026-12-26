@@ -155,6 +155,9 @@
     h += '<button class="h2-tile wide" data-cat="__amgad"><div class="ic">🎧</div><div style="flex:1">' +
       '<div class="t">محاضرات الشيخ د. أمجد سمير</div>' +
       '<div class="s">دروس في العلم والسلوك</div></div></button>';
+    h += '<button class="h2-tile wide" data-cat="__haz"><div class="ic">🎓</div><div style="flex:1">' +
+      '<div class="t">محاضرات الشيخ ياسر الحزيمي</div>' +
+      '<div class="s">الشخصية والقيم والنفس</div></div></button>';
     var f = favs().length;
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
       '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
@@ -255,6 +258,8 @@
       if (pf.length) h += '<div class="h2-podfavhead">🎙️ حلقات محفوظة</div>' + pf.map(libCard).join('');
       var pa = amgItems().filter(function (i) { return isFav(amgFavId(i.id)); });
       if (pa.length) h += '<div class="h2-podfavhead">🎧 محاضرات محفوظة</div>' + pa.map(amgCard).join('');
+      var ph = hazItems().filter(function (i) { return isFav(hazFavId(i.id)); });
+      if (ph.length) h += '<div class="h2-podfavhead">🎓 محاضرات محفوظة</div>' + ph.map(hazCard).join('');
     }
     if (!shown.length && !h) h = '<div class="h2-empty">مفيش نتائج مطابقة.</div>';
     shown.forEach(function (it) {
@@ -566,6 +571,133 @@
     page.scrollTop = 0; lastScroll = 0; lastKey = 'amgaditem:' + id;
   }
 
+  /* ===== مكتبة محاضرات الشيخ ياسر الحزيمي (جوه قسم الأحاديث) =====
+     البيانات في assets/hazimi-data.js. كل محاضرة رابطها بيوصل لمصدرها الرسمي على يوتيوب. */
+  var HAZ_PREFIX = 'haz:';
+  var hazCatId = null, hazLimit = 20;
+  function hazData() { return window.BSM_HAZIMI || {}; }
+  function hazItems() { var H = hazData(); return H.items ? H.items : []; }
+  function hazCats() { var H = hazData(); return H.cats ? H.cats : []; }
+  function hazById(id) {
+    var l = hazItems();
+    for (var i = 0; i < l.length; i++) { if (String(l[i].id) === String(id)) return l[i]; }
+    return null;
+  }
+  function hazFavId(id) { return HAZ_PREFIX + id; }
+  function hazThumb(it) { return 'https://i.ytimg.com/vi/' + it.yt + '/hqdefault.jpg'; }
+  function hazUrl(it) { return 'https://www.youtube.com/watch?v=' + it.yt; }
+  function hazCatCount(cid) {
+    return hazItems().filter(function (i) { return (i.cats || []).indexOf(cid) !== -1; }).length;
+  }
+  var hazLoading = false;
+  function ensureHazimi(cb) {
+    if (window.BSM_HAZIMI && window.BSM_HAZIMI.items) { cb(); return; }
+    if (hazLoading) return;
+    hazLoading = true;
+    var sc = document.createElement('script');
+    sc.src = '/assets/hazimi-data.js';
+    sc.onload = function () { hazLoading = false; cb(); };
+    sc.onerror = function () { hazLoading = false; };
+    document.head.appendChild(sc);
+  }
+  function hazShare(it) {
+    var text = it.title + '\n' + (it.series || '') + '\n\n' + hazUrl(it) + '\n— من تطبيق البسّام';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'البسّام — ' + it.title, text: text, url: hazUrl(it) }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+        });
+        return;
+      } catch (e) {}
+    }
+    doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+  }
+  function hazCard(it) {
+    var fid = hazFavId(it.id), on = isFav(fid);
+    var sub = (it.dur ? '⏱ ' + ar(it.dur) + ' · ' : '') + (it.series || '');
+    return '<div class="bassam-card h2-card h2-podcard" data-hazitem="' + esc(it.id) + '">' +
+      '<div class="h2-podrow">' +
+      '<img class="h2-podthumb" src="' + esc(hazThumb(it)) + '" alt="" loading="lazy">' +
+      '<div class="h2-podmeta"><div class="h2-podtitle">' + esc(it.title) + '</div>' +
+      '<div class="h2-poddur">' + esc(sub) + '</div></div>' +
+      '<button class="h2-fav' + (on ? ' on' : '') + '" data-hazfav="' + esc(it.id) + '" aria-label="حفظ في المفضلة">' + (on ? '★' : '☆') + '</button>' +
+      '</div>' +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(hazUrl(it)) + '" target="_blank" rel="noopener">▶ مشاهدة</a>' +
+      '<button type="button" class="counter-btn h2-act" data-hazshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '</div></div>';
+  }
+  function renderHazList() {
+    var box = page.querySelector('[data-list]');
+    if (!box) return;
+    var list = hazItems().filter(function (i) { return (i.cats || []).indexOf(hazCatId) !== -1; });
+    if (!list.length) { box.innerHTML = '<div class="h2-empty">مفيش محاضرات هنا لسه.</div>'; return; }
+    var h = list.slice(0, hazLimit).map(hazCard).join('');
+    if (list.length > hazLimit) {
+      h += '<button class="h2-more" data-hazmore="1">عرض المزيد (' + ar(String(list.length - hazLimit)) + ')</button>';
+    }
+    box.innerHTML = h;
+  }
+  function renderHaz() {
+    view = 'haz';
+    var H = hazData();
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🎓 مكتبة المحاضرات</div></div>';
+    h += '<div class="h2-libcard">' +
+      '<img class="h2-libimg" src="' + esc(H.hero || '') + '" alt="">' +
+      '<div class="h2-libh">' + esc(H.title || 'محاضرات الشيخ ياسر الحزيمي') + '</div>' +
+      (H.heroNote ? '<div class="h2-libnote">' + esc(H.heroNote) + '</div>' : '') +
+      '<div class="h2-libintro">' + esc(H.intro || '') + '</div>' +
+      '</div>';
+    h += '<div class="h2-grid h2-libcats">';
+    hazCats().forEach(function (c) {
+      h += '<button class="h2-tile h2-libcat" data-hazcat="' + esc(c.id) + '">' +
+        '<div class="ic">' + c.icon + '</div>' +
+        '<div class="t">' + esc(c.name) + '</div>' +
+        '<div class="s">' + ar(String(hazCatCount(c.id))) + ' محاضرة</div>' +
+        '</button>';
+    });
+    h += '</div>';
+    page.innerHTML = h;
+    if (!hazItems().length) {
+      ensureHazimi(function () { if (view === 'haz') renderHaz(); });
+    }
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'haz';
+  }
+  function renderHazCat(cid) {
+    var c = hazCats().filter(function (x) { return x.id === cid; })[0] || { name: 'محاضرات', desc: '', icon: '🎓' };
+    view = 'hazcat'; hazCatId = cid; hazLimit = 20;
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">' + c.icon + ' ' + esc(c.name) + '</div></div>';
+    if (c.desc) h += '<div class="h2-psub">' + esc(c.desc) + '</div>';
+    h += '<div class="h2-count">' + ar(String(hazCatCount(cid))) + ' محاضرة</div>';
+    h += '<div data-list="1"></div>';
+    page.innerHTML = h;
+    renderHazList();
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'hazcat:' + cid;
+  }
+  function renderHazItem(id) {
+    var it = hazById(id);
+    if (!it) { renderHaz(); return; }
+    view = 'hazitem';
+    var fid = hazFavId(it.id), on = isFav(fid);
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🎓 محاضرة</div></div>';
+    h += '<div class="bassam-card h2-card h2-podcard">' +
+      '<img class="h2-podhero" src="' + esc(hazThumb(it)) + '" alt="">' +
+      '<div class="h2-podh">' + esc(it.title) + '</div>' +
+      '<div class="h2-podsub">' + (it.dur ? '⏱ ' + esc(ar(it.dur)) + ' · ' : '') + esc(it.series || '') + ' · يوتيوب</div>' +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(hazUrl(it)) + '" target="_blank" rel="noopener">▶ مشاهدة على يوتيوب</a>' +
+      '<button type="button" class="counter-btn h2-act" data-hazshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '<button type="button" class="counter-btn h2-act" data-hazlink="' + esc(it.id) + '">🔗 نسخ الرابط</button>' +
+      '<button type="button" class="counter-btn h2-act" data-hazfav="' + esc(it.id) + '">' + (on ? '★ محفوظة' : '☆ حفظ') + '</button>' +
+      '</div></div>';
+    page.innerHTML = h;
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'hazitem:' + id;
+  }
+
   function renderProphets() {
     view = 'prophets';
     page.innerHTML = window.BsmProphets ? window.BsmProphets.grid() : '';
@@ -624,6 +756,9 @@
     else if (v === 'amgadcat') { renderAmgadCat(arg); pushH({ bsm: 'h2', v: 'amgadcat', cat: arg }); }
     else if (v === 'amgadgrp') { renderAmgadGroup(arg, arg2); pushH({ bsm: 'h2', v: 'amgadgrp', cat: arg, id: arg2 }); }
     else if (v === 'amgaditem') { renderAmgadItem(arg); pushH({ bsm: 'h2', v: 'amgaditem', id: arg }); }
+    else if (v === 'haz') { renderHaz(); pushH({ bsm: 'h2', v: 'haz' }); }
+    else if (v === 'hazcat') { renderHazCat(arg); pushH({ bsm: 'h2', v: 'hazcat', cat: arg }); }
+    else if (v === 'hazitem') { renderHazItem(arg); pushH({ bsm: 'h2', v: 'hazitem', id: arg }); }
     else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
   function close() {
@@ -634,7 +769,7 @@
     var s = e.state || {};
     if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
     if (s.bsm === 'h2') {
-      HD = (s.v === 'prophet' || s.v === 'libitem' || s.v === 'amgaditem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat' || s.v === 'amgad' || s.v === 'amgadcat' || s.v === 'amgadgrp') ? 1 : 0);
+      HD = (s.v === 'prophet' || s.v === 'libitem' || s.v === 'amgaditem' || s.v === 'hazitem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat' || s.v === 'amgad' || s.v === 'amgadcat' || s.v === 'amgadgrp' || s.v === 'haz' || s.v === 'hazcat') ? 1 : 0);
       if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); }
       else if (s.v === 'prophets') { renderProphets(); }
       else if (s.v === 'prophet') { renderProphet(s.id); }
@@ -646,6 +781,9 @@
       else if (s.v === 'amgadcat') { renderAmgadCat(s.cat); }
       else if (s.v === 'amgadgrp') { renderAmgadGroup(s.cat, s.id); }
       else if (s.v === 'amgaditem') { renderAmgadItem(s.id); }
+      else if (s.v === 'haz') { renderHaz(); }
+      else if (s.v === 'hazcat') { renderHazCat(s.cat); }
+      else if (s.v === 'hazitem') { renderHazItem(s.id); }
       else { renderGrid(); }
       return;
     }
@@ -656,7 +794,7 @@
   function bind() {
     page.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('a[href]')) return;
-      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink],[data-amgadcat],[data-amgaditem],[data-amgadfav],[data-amgadshare],[data-amgadlink],[data-amgmore],[data-amggrp]') : null;
+      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink],[data-amgadcat],[data-amgaditem],[data-amgadfav],[data-amgadshare],[data-amgadlink],[data-amgmore],[data-amggrp],[data-hazcat],[data-hazitem],[data-hazfav],[data-hazshare],[data-hazlink],[data-hazmore]') : null;
       if (!t) return;
       if (t.hasAttribute('data-retry')) { retryData(); return; }
       if (t.hasAttribute('data-copy')) {
@@ -688,6 +826,28 @@
         t.classList.toggle('on', lon);
         if (view === 'libitem') t.textContent = lon ? '★ محفوظة' : '☆ حفظ';
         else t.textContent = lon ? '★' : '☆';
+        return;
+      }
+      if (t.hasAttribute('data-hazmore')) { hazLimit += 20; renderHazList(); return; }
+      if (t.hasAttribute('data-hazcat')) { open('hazcat', t.getAttribute('data-hazcat')); return; }
+      if (t.hasAttribute('data-hazitem')) { open('hazitem', t.getAttribute('data-hazitem')); return; }
+      if (t.hasAttribute('data-hazlink')) {
+        var hli = hazById(t.getAttribute('data-hazlink'));
+        if (hli) doCopy(hazUrl(hli), function (ok) { toast(ok ? 'تم نسخ الرابط' : 'تعذّر النسخ'); });
+        return;
+      }
+      if (t.hasAttribute('data-hazshare')) {
+        var hsh = hazById(t.getAttribute('data-hazshare'));
+        if (hsh) hazShare(hsh);
+        return;
+      }
+      if (t.hasAttribute('data-hazfav')) {
+        var hfid = hazFavId(t.getAttribute('data-hazfav'));
+        toggleFav(hfid);
+        var hon = isFav(hfid);
+        t.classList.toggle('on', hon);
+        if (view === 'hazitem') t.textContent = hon ? '★ محفوظة' : '☆ حفظ';
+        else t.textContent = hon ? '★' : '☆';
         return;
       }
       if (t.hasAttribute('data-amgmore')) { amgLimit += 20; renderAmgadList(); return; }
@@ -723,6 +883,7 @@
         if (cv === '__names') { open('names'); return; }
         if (cv === '__lib') { open('lib'); return; }
         if (cv === '__amgad') { open('amgad'); return; }
+        if (cv === '__haz') { open('haz'); return; }
         open('cat', cv); return;
       }
       if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
@@ -781,6 +942,9 @@
         open('amgad'); open('amgadcat', kg[0]); open('amgadgrp', kg[0], kg[1]); return;
       }
       if (lastKey.indexOf('amgaditem:') === 0) { open('amgad'); open('amgaditem', lastKey.slice(10)); return; }
+      if (lastKey === 'haz') { open('haz'); return; }
+      if (lastKey.indexOf('hazcat:') === 0) { open('haz'); open('hazcat', lastKey.slice(7)); return; }
+      if (lastKey.indexOf('hazitem:') === 0) { open('haz'); open('hazitem', lastKey.slice(8)); return; }
       open('grid');
       ensureData();
     } else if (!sec && openNow) {
