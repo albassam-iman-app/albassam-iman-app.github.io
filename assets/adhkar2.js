@@ -269,7 +269,6 @@
       var hasAudio = core && !isQuran(it.t) && !!clipId(it.t);
       h += '<div class="bassam-card a2-dh' + (done ? ' is-done' : '') + '" data-i="' + i + '">' +
         '<div class="dhikr-text">' + esc(it.t) + '</div>' +
-        '<div class="a2-src">المصدر: ' + src + '</div>' +
         '<div class="a2-acts">' +
         '<button class="counter-btn primary a2-count" data-inc="' + i + '">' + (done ? '✓ تم' : '<b>' + ar(left) + '</b><span>متبقي</span>') + '</button>' +
         (hasAudio ? '<button class="counter-btn a2-mini" data-say="' + i + '" aria-label="سماع الذكر">🔊</button>' : '') +
