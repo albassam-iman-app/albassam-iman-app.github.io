@@ -45,6 +45,7 @@
   function blankState() {
     return {
       day: todayKey(), counts: {}, fired: {}, on: true, sound: true,
+      ap: { key: '', log: {} },
       rem: {
         morning: { on: false, time: null },
         evening: { on: false, time: null },
@@ -67,13 +68,37 @@
     if (!s || typeof s !== 'object') s = blankState();
     var b = blankState();
     s.counts = s.counts || {}; s.fired = s.fired || {};
+    if (!s.ap || typeof s.ap !== 'object') s.ap = { key: '', log: {} };
+    if (typeof s.ap.key !== 'string') s.ap.key = '';
+    if (!s.ap.log || typeof s.ap.log !== 'object') s.ap.log = {};
     s.rem = Object.assign({}, b.rem, s.rem || {});
     Object.keys(b.rem).forEach(function (k) { s.rem[k] = Object.assign({}, b.rem[k], s.rem[k] || {}); });
-    if (s.day !== todayKey()) { s.day = todayKey(); s.counts = {}; s.fired = {}; }
+    if (s.day !== todayKey()) {
+      var apKeep = s.counts.afterPrayer; /* جلسة العشاء تفضل شغالة لحد الفجر */
+      s.day = todayKey(); s.counts = {}; s.fired = {};
+      if (apKeep) s.counts.afterPrayer = apKeep;
+    }
     return s;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-  function rollover() { if (S.day !== todayKey()) { S.day = todayKey(); S.counts = {}; S.fired = {}; save(); } }
+  function rollover() {
+    var changed = false;
+    if (S.day !== todayKey()) {
+      var apKeep = S.counts.afterPrayer;
+      S.day = todayKey(); S.counts = {}; S.fired = {};
+      if (apKeep) S.counts.afterPrayer = apKeep;
+      changed = true;
+    }
+    if (apSync()) changed = true;
+    if (changed) {
+      save();
+      if (page && root && root.classList.contains('a2-open')) {
+        if (view === 'group' && curGroup === 'afterPrayer') renderGroup('afterPrayer');
+        else if (view === 'grid') renderGrid();
+      }
+    }
+    return changed;
+  }
 
   /* ---------- مواقيت الصلاة من التطبيق نفسه ---------- */
   function loadPrayer() { try { return JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { return null; } }
@@ -109,6 +134,67 @@
   function prayer() {
     var r = loadPrayer();
     return (r && r.day === todayKey() && r.t) ? r : null;
+  }
+
+  /* ---------- أذكار بعد الصلاة: عدّاد لكل صلاة لوحدها ---------- */
+  /* مواقيت الصلاة بتتقرأ من التطبيق نفسه؛ لو مواقيت النهاردة مش متسجلة بعد
+     بنستخدم آخر مواقيت متسجلة (أقل من ٤٥ يوم) وإلا المواقيت التقريبية. */
+  var AP_STATIC = { fajr: 300, dhuhr: 720, asr: 930, maghrib: 1050, isha: 1140 };
+  function apTimes() {
+    var r = prayer();
+    if (r && r.t) return r.t;
+    var l = loadPrayer();
+    if (l && l.t && l.ts && (Date.now() - l.ts) < 45 * 86400000) return l.t;
+    return AP_STATIC;
+  }
+  function shiftDay(day, n) {
+    var p = String(day).split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function apKeyAt(now) {
+    now = now || new Date();
+    var t = apTimes(), mins = now.getHours() * 60 + now.getMinutes(), cur = null;
+    PRAYERS.forEach(function (p) { if (t[p] != null && mins >= t[p]) cur = p; });
+    if (!cur) return todayKey(new Date(now.getTime() - 86400000)) + ':isha';
+    return todayKey(now) + ':' + cur;
+  }
+  function apPrevKey(k) {
+    var i = k.lastIndexOf(':'), day = k.slice(0, i), p = k.slice(i + 1), idx = PRAYERS.indexOf(p);
+    if (idx > 0) return day + ':' + PRAYERS[idx - 1];
+    return shiftDay(day, -1) + ':isha';
+  }
+  function apHas(c) {
+    if (!c) return false;
+    for (var k in c) { if (Number(c[k]) > 0) return true; }
+    return false;
+  }
+  function apPrune() {
+    var keys = Object.keys(S.ap.log || {});
+    if (keys.length > 14) keys.slice(0, keys.length - 14).forEach(function (k) { delete S.ap.log[k]; });
+  }
+  /* أول تشغيل بعد التحديث: عدادات اليوم اللي موجودة بتتحفظ في جلسة الصلاة اللي تخصها،
+     وبعد كده كل صلاة جديدة بتسجّل عداداتها في السجل قبل ما تتصفّر. */
+  function apSync() {
+    if (!S.ap || typeof S.ap !== 'object') S.ap = { key: '', log: {} };
+    if (!S.ap.log || typeof S.ap.log !== 'object') S.ap.log = {};
+    var k = apKeyAt(), cur = S.counts.afterPrayer;
+    if (S.ap.key === k) return false;
+    if (!S.ap.key) {
+      if (apHas(cur)) {
+        if (k.slice(-5) === ':isha') { S.ap.key = k; save(); return false; }
+        S.ap.log[apPrevKey(k)] = cur;
+        delete S.counts.afterPrayer;
+      }
+      S.ap.key = k; save(); return true;
+    }
+    if (apHas(cur)) S.ap.log[S.ap.key] = cur;
+    delete S.counts.afterPrayer;
+    S.ap.key = k;
+    apPrune();
+    save();
+    return true;
   }
   function hhmmToMin(s) { var m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; }
   function minToHHMM(m) { m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
@@ -476,6 +562,8 @@
 
   function boot() {
     window.addEventListener('popstate', onPop);
+    apSync();
+    save();
     mount();
     sync();
     new MutationObserver(function () { sync(); }).observe(document.documentElement, { childList: true, subtree: true });
