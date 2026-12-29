@@ -294,3 +294,34 @@
   cursor:pointer;
 }
 .bsm-alert .ba-stop:disabled{opacity:.55;cursor:default}
+
+.bsm-timer .bt-clear-row{
+  display:flex;
+  justify-content:flex-start;
+  margin-top:2px;
+}
+.bsm-timer .bt-mini{
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+  line-height:1;
+  padding:5px 10px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:transparent;
+  color:var(--text-soft);
+  cursor:pointer;
+  transition:all .2s;
+}
+.bsm-timer .bt-mini:hover{background:var(--bg-soft)}
+.bsm-timer .bt-mini.danger{color:#c0392b;border-color:#c0392b}
+.bsm-timer .bt-mini.danger:hover{background:#c0392b;color:#fff}
+.bsm-timer .bt-confirm{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:2px;
+  font-size:11.5px;
+  color:var(--text);
+}
+.bsm-timer .bt-confirm span{margin-inline-end:auto}
