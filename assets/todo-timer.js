@@ -18,6 +18,7 @@
   var bar = null, ui = null, customOpen = false, logOpen = false;
   var ticker = null, observer = null, pendingMount = false, building = false;
   var lastFoot = '', lastLogSig = '';
+  var clearArm = false;
 
   function defaults() {
     return { dur: 3600000, left: 3600000, end: 0, state: 'idle', startedAt: 0, sessions: [], pendingAlert: false };
@@ -424,7 +425,19 @@
     }
     if (r === 'reset') { reset(); return; }
     if (r === 'cok') { commitCustom(); return; }
-    if (r === 'foot') { logOpen = !logOpen; render(); return; }
+    if (r === 'foot') { logOpen = !logOpen; clearArm = false; render(); return; }
+    if (r === 'clear') { clearArm = true; render(); return; }
+    if (r === 'clearno') { clearArm = false; render(); return; }
+    if (r === 'clearyes') {
+      clearArm = false;
+      logOpen = false;
+      S.sessions = [];
+      save();
+      lastLogSig = '';
+      lastFoot = '';
+      render();
+      return;
+    }
   }
 
   function commitCustom() {
@@ -469,6 +482,15 @@
       var ts = new Date(keys[i] + 'T12:00:00').getTime();
       rows.push('<div class="bt-row bt-day"><b>' + fmtDay(ts) + '</b><span>' + fmtDur(byDay[keys[i]]) + '</span></div>');
       shown++;
+    }
+    if (S.sessions.length) {
+      if (clearArm) {
+        rows.push('<div class="bt-confirm"><span>تمسح السجل كله؟</span>' +
+          '<button type="button" class="bt-mini danger" data-r="clearyes">امسح</button>' +
+          '<button type="button" class="bt-mini" data-r="clearno">إلغاء</button></div>');
+      } else {
+        rows.push('<div class="bt-clear-row"><button type="button" class="bt-mini" data-r="clear">مسح السجل</button></div>');
+      }
     }
     ui.log.innerHTML = rows.join('');
     ui.log.hidden = !logOpen;
@@ -515,7 +537,7 @@
           ui.foot.innerHTML = '<span>' + txt + '</span><span class="bt-caret">⌄</span>';
         }
       }
-      var logSig = S.state + '|' + S.sessions.length + '|' + (logOpen ? 1 : 0) + '|' + count;
+      var logSig = S.state + '|' + S.sessions.length + '|' + (logOpen ? 1 : 0) + '|' + count + '|' + (clearArm ? 1 : 0);
       if (logSig !== lastLogSig) {
         lastLogSig = logSig;
         renderLog();
