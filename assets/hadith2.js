@@ -159,6 +159,9 @@
       '<div class="t">محاضرات الشيخ ياسر الحزيمي</div>' +
       '<div class="s">الشخصية والقيم والنفس</div></div></button>';
     var f = favs().length;
+    h += '<button class="h2-tile wide" data-cat="__ghaliz"><div class="ic">🌿</div><div style="flex:1">' +
+      '<div class="t">محاضرات الشيخ محمد الغليظ</div>' +
+      '<div class="s">التزكية والسلوك والعبادات</div></div></button>';
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
       '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
     h += '</div>';
@@ -260,6 +263,8 @@
       if (pa.length) h += '<div class="h2-podfavhead">🎧 محاضرات محفوظة</div>' + pa.map(amgCard).join('');
       var ph = hazItems().filter(function (i) { return isFav(hazFavId(i.id)); });
       if (ph.length) h += '<div class="h2-podfavhead">🎓 محاضرات محفوظة</div>' + ph.map(hazCard).join('');
+      var pg2 = ghalizItems().filter(function (i) { return isFav(ghalizFavId(i.id)); });
+      if (pg2.length) h += '<div class="h2-podfavhead">🌿 محاضرات محفوظة</div>' + pg2.map(ghalizCard).join('');
     }
     if (!shown.length && !h) h = '<div class="h2-empty">مفيش نتائج مطابقة.</div>';
     shown.forEach(function (it) {
@@ -698,6 +703,134 @@
     page.scrollTop = 0; lastScroll = 0; lastKey = 'hazitem:' + id;
   }
 
+  /* ===== مكتبة محاضرات الشيخ محمد الغليظ (جوه قسم الأحاديث) =====
+     البيانات في assets/ghaliz-data.js. كل محاضرة رابطها بيوصل لمصدرها الرسمي على يوتيوب. */
+  var GHALIZ_PREFIX = 'ghaliz:';
+  var ghalizCatId = null, ghalizLimit = 20;
+  function ghalizData() { return window.BSM_GHALIZ || {}; }
+  function ghalizItems() { var H = ghalizData(); return H.items ? H.items : []; }
+  function ghalizCats() { var H = ghalizData(); return H.cats ? H.cats : []; }
+  function ghalizById(id) {
+    var l = ghalizItems();
+    for (var i = 0; i < l.length; i++) { if (String(l[i].id) === String(id)) return l[i]; }
+    return null;
+  }
+  function ghalizFavId(id) { return GHALIZ_PREFIX + id; }
+  function ghalizThumb(it) { return 'https://i.ytimg.com/vi/' + it.yt + '/hqdefault.jpg'; }
+  function ghalizUrl(it) { return 'https://www.youtube.com/watch?v=' + it.yt; }
+  function ghalizCatCount(cid) {
+    return ghalizItems().filter(function (i) { return (i.cats || []).indexOf(cid) !== -1; }).length;
+  }
+  var ghalizLoading = false;
+  function ensureGhaliz(cb) {
+    if (window.BSM_GHALIZ && window.BSM_GHALIZ.items) { cb(); return; }
+    if (ghalizLoading) return;
+    ghalizLoading = true;
+    var sc = document.createElement('script');
+    sc.src = '/assets/ghaliz-data.js';
+    sc.onload = function () { ghalizLoading = false; cb(); };
+    sc.onerror = function () { ghalizLoading = false; };
+    document.head.appendChild(sc);
+  }
+  function ghalizShare(it) {
+    var text = it.title + '\n' + (it.series || '') + '\n\n' + ghalizUrl(it) + '\n— من تطبيق البسّام';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'البسّام — ' + it.title, text: text, url: ghalizUrl(it) }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+        });
+        return;
+      } catch (e) {}
+    }
+    doCopy(text, function (ok) { toast(ok ? 'تم النسخ — الصقها في أي مكان' : 'تعذّر النسخ'); });
+  }
+  function ghalizCard(it) {
+    var fid = ghalizFavId(it.id), on = isFav(fid);
+    var sub = (it.dur ? '⏱ ' + ar(it.dur) + ' · ' : '') + (it.series || '');
+    return '<div class="bassam-card h2-card h2-podcard" data-ghalizitem="' + esc(it.id) + '">' +
+      '<div class="h2-podrow">' +
+      '<img class="h2-podthumb" src="' + esc(ghalizThumb(it)) + '" alt="" loading="lazy">' +
+      '<div class="h2-podmeta"><div class="h2-podtitle">' + esc(it.title) + '</div>' +
+      '<div class="h2-poddur">' + esc(sub) + '</div></div>' +
+      '<button class="h2-fav' + (on ? ' on' : '') + '" data-ghalizfav="' + esc(it.id) + '" aria-label="حفظ في المفضلة">' + (on ? '★' : '☆') + '</button>' +
+      '</div>' +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(ghalizUrl(it)) + '" target="_blank" rel="noopener">▶ مشاهدة</a>' +
+      '<button type="button" class="counter-btn h2-act" data-ghalizshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '</div></div>';
+  }
+  function renderGhalizList() {
+    var box = page.querySelector('[data-list]');
+    if (!box) return;
+    var list = ghalizItems().filter(function (i) { return (i.cats || []).indexOf(ghalizCatId) !== -1; });
+    if (!list.length) { box.innerHTML = '<div class="h2-empty">مفيش محاضرات هنا لسه.</div>'; return; }
+    var h = list.slice(0, ghalizLimit).map(ghalizCard).join('');
+    if (list.length > ghalizLimit) {
+      h += '<button class="h2-more" data-ghalizmore="1">عرض المزيد (' + ar(String(list.length - ghalizLimit)) + ')</button>';
+    }
+    box.innerHTML = h;
+  }
+  function renderGhaliz() {
+    view = 'ghaliz';
+    var H = ghalizData();
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🌿 مكتبة المحاضرات</div></div>';
+    h += '<div class="h2-libcard">' +
+      '<img class="h2-libimg" src="' + esc(H.hero || '') + '" alt="">' +
+      '<div class="h2-libh">' + esc(H.title || 'محاضرات الشيخ محمد الغليظ') + '</div>' +
+      (H.heroNote ? '<div class="h2-libnote">' + esc(H.heroNote) + '</div>' : '') +
+      '<div class="h2-libintro">' + esc(H.intro || '') + '</div>' +
+      '</div>';
+    h += '<div class="h2-grid h2-libcats">';
+    ghalizCats().forEach(function (c) {
+      h += '<button class="h2-tile h2-libcat" data-ghalizcat="' + esc(c.id) + '">' +
+        '<div class="ic">' + c.icon + '</div>' +
+        '<div class="t">' + esc(c.name) + '</div>' +
+        '<div class="s">' + ar(String(ghalizCatCount(c.id))) + ' محاضرة</div>' +
+        '</button>';
+    });
+    h += '</div>';
+    page.innerHTML = h;
+    if (!ghalizItems().length) {
+      ensureGhaliz(function () { if (view === 'ghaliz') renderGhaliz(); });
+    }
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'ghaliz';
+  }
+  function renderGhalizCat(cid) {
+    var c = ghalizCats().filter(function (x) { return x.id === cid; })[0] || { name: 'محاضرات', desc: '', icon: '🌿' };
+    view = 'ghalizcat'; ghalizCatId = cid; ghalizLimit = 20;
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">' + c.icon + ' ' + esc(c.name) + '</div></div>';
+    if (c.desc) h += '<div class="h2-psub">' + esc(c.desc) + '</div>';
+    h += '<div class="h2-count">' + ar(String(ghalizCatCount(cid))) + ' محاضرة</div>';
+    h += '<div data-list="1"></div>';
+    page.innerHTML = h;
+    renderGhalizList();
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'ghalizcat:' + cid;
+  }
+  function renderGhalizItem(id) {
+    var it = ghalizById(id);
+    if (!it) { renderGhaliz(); return; }
+    view = 'ghalizitem';
+    var fid = ghalizFavId(it.id), on = isFav(fid);
+    var h = '<div class="h2-bar"><button class="counter-btn h2-back" data-act="back" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="h2-head-t" style="font-size:16px">🌿 محاضرة</div></div>';
+    h += '<div class="bassam-card h2-card h2-podcard">' +
+      '<img class="h2-podhero" src="' + esc(ghalizThumb(it)) + '" alt="">' +
+      '<div class="h2-podh">' + esc(it.title) + '</div>' +
+      '<div class="h2-podsub">' + (it.dur ? '⏱ ' + esc(ar(it.dur)) + ' · ' : '') + esc(it.series || '') + ' · يوتيوب</div>' +
+      (it.desc ? '<div class="h2-podbody">' + esc(it.desc) + '</div>' : '') +
+      '<div class="h2-acts">' +
+      '<a class="counter-btn h2-act h2-act-link" href="' + esc(ghalizUrl(it)) + '" target="_blank" rel="noopener">▶ مشاهدة على يوتيوب</a>' +
+      '<button type="button" class="counter-btn h2-act" data-ghalizshare="' + esc(it.id) + '">📤 مشاركة</button>' +
+      '<button type="button" class="counter-btn h2-act" data-ghalizlink="' + esc(it.id) + '">🔗 نسخ الرابط</button>' +
+      '<button type="button" class="counter-btn h2-act" data-ghalizfav="' + esc(it.id) + '">' + (on ? '★ محفوظة' : '☆ حفظ') + '</button>' +
+      '</div></div>';
+    page.innerHTML = h;
+    page.scrollTop = 0; lastScroll = 0; lastKey = 'ghalizitem:' + id;
+  }
+
   function renderProphets() {
     view = 'prophets';
     page.innerHTML = window.BsmProphets ? window.BsmProphets.grid() : '';
@@ -759,6 +892,9 @@
     else if (v === 'haz') { renderHaz(); pushH({ bsm: 'h2', v: 'haz' }); }
     else if (v === 'hazcat') { renderHazCat(arg); pushH({ bsm: 'h2', v: 'hazcat', cat: arg }); }
     else if (v === 'hazitem') { renderHazItem(arg); pushH({ bsm: 'h2', v: 'hazitem', id: arg }); }
+    else if (v === 'ghaliz') { renderGhaliz(); pushH({ bsm: 'h2', v: 'ghaliz' }); }
+    else if (v === 'ghalizcat') { renderGhalizCat(arg); pushH({ bsm: 'h2', v: 'ghalizcat', cat: arg }); }
+    else if (v === 'ghalizitem') { renderGhalizItem(arg); pushH({ bsm: 'h2', v: 'ghalizitem', id: arg }); }
     else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
   function close() {
@@ -769,7 +905,7 @@
     var s = e.state || {};
     if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
     if (s.bsm === 'h2') {
-      HD = (s.v === 'prophet' || s.v === 'libitem' || s.v === 'amgaditem' || s.v === 'hazitem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat' || s.v === 'amgad' || s.v === 'amgadcat' || s.v === 'amgadgrp' || s.v === 'haz' || s.v === 'hazcat') ? 1 : 0);
+      HD = (s.v === 'prophet' || s.v === 'libitem' || s.v === 'amgaditem' || s.v === 'hazitem' || s.v === 'ghalizitem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat' || s.v === 'amgad' || s.v === 'amgadcat' || s.v === 'amgadgrp' || s.v === 'haz' || s.v === 'hazcat' || s.v === 'ghaliz' || s.v === 'ghalizcat') ? 1 : 0);
       if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); }
       else if (s.v === 'prophets') { renderProphets(); }
       else if (s.v === 'prophet') { renderProphet(s.id); }
@@ -784,6 +920,9 @@
       else if (s.v === 'haz') { renderHaz(); }
       else if (s.v === 'hazcat') { renderHazCat(s.cat); }
       else if (s.v === 'hazitem') { renderHazItem(s.id); }
+      else if (s.v === 'ghaliz') { renderGhaliz(); }
+      else if (s.v === 'ghalizcat') { renderGhalizCat(s.cat); }
+      else if (s.v === 'ghalizitem') { renderGhalizItem(s.id); }
       else { renderGrid(); }
       return;
     }
@@ -794,7 +933,7 @@
   function bind() {
     page.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('a[href]')) return;
-      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink],[data-amgadcat],[data-amgaditem],[data-amgadfav],[data-amgadshare],[data-amgadlink],[data-amgmore],[data-amggrp],[data-hazcat],[data-hazitem],[data-hazfav],[data-hazshare],[data-hazlink],[data-hazmore]') : null;
+      var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink],[data-amgadcat],[data-amgaditem],[data-amgadfav],[data-amgadshare],[data-amgadlink],[data-amgmore],[data-amggrp],[data-hazcat],[data-hazitem],[data-hazfav],[data-hazshare],[data-hazlink],[data-hazmore],[data-ghalizcat],[data-ghalizitem],[data-ghalizfav],[data-ghalizshare],[data-ghalizlink],[data-ghalizmore]') : null;
       if (!t) return;
       if (t.hasAttribute('data-retry')) { retryData(); return; }
       if (t.hasAttribute('data-copy')) {
@@ -876,6 +1015,28 @@
         else t.textContent = aon ? '★' : '☆';
         return;
       }
+      if (t.hasAttribute('data-ghalizmore')) { ghalizLimit += 20; renderGhalizList(); return; }
+      if (t.hasAttribute('data-ghalizcat')) { open('ghalizcat', t.getAttribute('data-ghalizcat')); return; }
+      if (t.hasAttribute('data-ghalizitem')) { open('ghalizitem', t.getAttribute('data-ghalizitem')); return; }
+      if (t.hasAttribute('data-ghalizlink')) {
+        var gli = ghalizById(t.getAttribute('data-ghalizlink'));
+        if (gli) doCopy(ghalizUrl(gli), function (ok) { toast(ok ? 'تم نسخ الرابط' : 'تعذّر النسخ'); });
+        return;
+      }
+      if (t.hasAttribute('data-ghalizshare')) {
+        var gsh = ghalizById(t.getAttribute('data-ghalizshare'));
+        if (gsh) ghalizShare(gsh);
+        return;
+      }
+      if (t.hasAttribute('data-ghalizfav')) {
+        var gfid = ghalizFavId(t.getAttribute('data-ghalizfav'));
+        toggleFav(gfid);
+        var gon = isFav(gfid);
+        t.classList.toggle('on', gon);
+        if (view === 'ghalizitem') t.textContent = gon ? '★ محفوظة' : '☆ حفظ';
+        else t.textContent = gon ? '★' : '☆';
+        return;
+      }
       if (t.hasAttribute('data-prophet')) { open('prophet', t.getAttribute('data-prophet')); return; }
       if (t.hasAttribute('data-cat')) {
         var cv = t.getAttribute('data-cat');
@@ -884,6 +1045,7 @@
         if (cv === '__lib') { open('lib'); return; }
         if (cv === '__amgad') { open('amgad'); return; }
         if (cv === '__haz') { open('haz'); return; }
+        if (cv === '__ghaliz') { open('ghaliz'); return; }
         open('cat', cv); return;
       }
       if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
@@ -945,6 +1107,9 @@
       if (lastKey === 'haz') { open('haz'); return; }
       if (lastKey.indexOf('hazcat:') === 0) { open('haz'); open('hazcat', lastKey.slice(7)); return; }
       if (lastKey.indexOf('hazitem:') === 0) { open('haz'); open('hazitem', lastKey.slice(8)); return; }
+      if (lastKey === 'ghaliz') { open('ghaliz'); return; }
+      if (lastKey.indexOf('ghalizcat:') === 0) { open('ghaliz'); open('ghalizcat', lastKey.slice(10)); return; }
+      if (lastKey.indexOf('ghalizitem:') === 0) { open('ghaliz'); open('ghalizitem', lastKey.slice(11)); return; }
       open('grid');
       ensureData();
     } else if (!sec && openNow) {
