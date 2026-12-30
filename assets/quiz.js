@@ -340,11 +340,11 @@
 
     var nmH = (s.name || '').trim();
     if (S.editName || !nmH) {
-      h += '<div class="bassam-card qz-namecard"><div class="qz-namelbl">اسمك في الشهادة</div>' +
-        '<div class="qz-namebox"><input type="text" class="qz-nameinput" data-name-input maxlength="40" placeholder="اكتب اسمك" value="' + esc(nmH) + '"><button type="button" class="qz-namebtn" data-qz="savename">حفظ</button></div></div>';
+      h += '<div class="bassam-card qz-namecard"><div class="qz-namelbl">اكتب اسمك على الشهادة</div>' +
+        '<div class="qz-namebox"><input type="text" class="qz-nameinput" data-name-input maxlength="40" placeholder="اكتب اسمك هنا" value="' + esc(nmH) + '"><button type="button" class="qz-namebtn" data-qz="savename">حفظ</button></div></div>';
     } else {
-      h += '<button type="button" class="bassam-card qz-namecard qz-namerow" data-qz="editname">' +
-        '<span class="qz-namelbl">اسمك في الشهادة</span><b>' + esc(nmH) + '</b><span class="qz-namechg">تغيير</span></button>';
+      h += '<div class="bassam-card qz-namecard"><div class="qz-namelbl">اسمك في الشهادة</div>' +
+        '<div class="qz-namesaved"><b>' + esc(nmH) + '</b><button type="button" class="qz-namebtn2" data-qz="editname">تغيير الاسم</button></div></div>';
     }
 
     h += '<button type="button" class="qz-btn" data-qz="level" data-lvl="' + lvl + '">ابدأ اختبار المستوى ' + ar(lvl) + ' — ' + L.name + '</button>';
@@ -505,7 +505,9 @@
       '<div class="cf2-orn">✦ ─────── ✦ ─────── ✦</div>' +
       (nm ? '<div class="cf2-sub">تُمنح هذه الشهادة إلى</div><div class="cf2-name">' + esc(nm) + '</div>' :
         '<div class="cf2-sub">تُمنح هذه الشهادة تقديرًا لإتمام</div>') +
-      (S.editName || !nm ? '<div class="cf2-namebox"><input type="text" class="qz-nameinput" data-name-input maxlength="40" placeholder="اكتب اسمك" value="' + esc(nm) + '"><button type="button" class="qz-namebtn" data-qz="savename">حفظ الاسم</button></div>' : '<button type="button" class="cf2-nameedit" data-qz="editname">تغيير الاسم</button>') +
+      (S.editName || !nm
+        ? '<div class="cf2-namewrap"><div class="cf2-namelbl">اكتب اسمك على الشهادة</div><div class="cf2-namebox"><input type="text" class="qz-nameinput" data-name-input maxlength="40" placeholder="اكتب اسمك هنا" value="' + esc(nm) + '"><button type="button" class="qz-namebtn" data-qz="savename">حفظ</button></div></div>'
+        : '<button type="button" class="qz-namebtn2 cf2-nameedit" data-qz="editname">تغيير الاسم</button>') +
       '<div class="cf2-level">المستوى ' + ar(r.lvl) + ' — ' + esc(L.name) + '</div>' +
       '<div class="cf2-verse">﴿ وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ ﴾</div>' +
       '<div class="cf2-vref">سورة التوبة — الآية ١٠٥</div>' +
