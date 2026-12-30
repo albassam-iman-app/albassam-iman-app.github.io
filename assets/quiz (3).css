@@ -1,0 +1,239 @@
+/* قسم «الموسوعة الإسلامية – سؤال وجواب» — نفس هوية التطبيق (ملف مستقل) */
+
+.qz-btn {
+  display: block; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 15px; font-weight: 700;
+  padding: 14px 16px; margin: 0 0 10px; border-radius: var(--radius);
+  background: var(--primary); color: #fff; border: 1px solid var(--primary);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, background .2s;
+}
+.qz-btn:active { transform: scale(.99); }
+.qz-btn.ghost { background: var(--card); color: var(--primary); border-color: var(--border); }
+
+.qz-sec { font-size: 13px; font-weight: 700; color: var(--text-soft); margin: 16px 2px 10px; }
+
+.qz-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; -webkit-overflow-scrolling: touch; }
+.qz-chips::-webkit-scrollbar { display: none; }
+.qz-chip {
+  flex: 0 0 auto; font-family: inherit; font-size: 13px; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text-soft); cursor: pointer;
+}
+.qz-chip.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+
+.qz-prog { margin-inline-start: auto; font-size: 12px; font-weight: 700; color: var(--text-soft); }
+.qz-progbar { height: 6px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin: 0 2px 12px; }
+.qz-progbar i { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width .25s ease; }
+
+.qz-card { padding: 16px 16px 6px; margin-bottom: 12px; }
+.qz-lvl {
+  display: inline-block; font-size: 11px; font-weight: 700; color: var(--primary);
+  background: var(--accent-soft); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px;
+}
+.qz-q { font-size: 17px; font-weight: 700; line-height: 1.95; color: var(--text); margin-bottom: 14px; }
+
+.qz-opts { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.qz-opt {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box;
+  font-family: inherit; font-size: 15px; line-height: 1.7; text-align: right;
+  padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--bg-soft); color: var(--text); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: background .18s, border-color .18s;
+}
+.qz-opt:disabled { cursor: default; }
+.qz-opt-n {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; background: var(--card); border: 1px solid var(--border); color: var(--text-soft);
+}
+.qz-opt.ok { background: rgba(45,138,111,.14); border-color: var(--primary); }
+.qz-opt.ok .qz-opt-n { background: var(--primary); color: #fff; border-color: var(--primary); }
+.qz-opt.bad { background: rgba(178,59,59,.12); border-color: #b23b3b; }
+.qz-opt.bad .qz-opt-n { background: #b23b3b; color: #fff; border-color: #b23b3b; }
+.qz-opt.dim { opacity: .55; }
+
+.qz-fb { border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; border: 1px solid var(--border); background: var(--card); }
+.qz-fb.ok { border-inline-start: 4px solid var(--primary); }
+.qz-fb.bad { border-inline-start: 4px solid #b23b3b; }
+.qz-fb-h { font-size: 14px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+.qz-fb.bad .qz-fb-h { color: #b23b3b; }
+.qz-fb-t { font-size: 14px; line-height: 1.9; color: var(--text); }
+
+.qz-ev { background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+.qz-ev-h { font-size: 11px; font-weight: 700; color: var(--text-soft); margin-bottom: 6px; }
+.qz-ev-t { font-size: 14px; line-height: 1.95; color: var(--text); }
+.qz-ev-t.quran { font-family: "Amiri Quran", "Scheherazade New", serif; font-size: 17px; line-height: 2.2; }
+.qz-ev-s { font-size: 12px; color: var(--text-soft); margin-top: 8px; }
+
+.qz-rescard { padding: 18px 16px; margin-bottom: 12px; text-align: center; }
+.qz-score { font-size: 30px; font-weight: 700; color: var(--primary); }
+.qz-msg { font-size: 14px; line-height: 1.9; color: var(--text-soft); margin-top: 8px; }
+
+.qz-rev { padding: 14px 16px; margin-bottom: 10px; border-inline-start: 4px solid var(--border); }
+.qz-rev.ok { border-inline-start-color: var(--primary); }
+.qz-rev.bad { border-inline-start-color: #b23b3b; }
+.qz-rev-h { display: flex; gap: 8px; font-size: 14px; font-weight: 700; line-height: 1.8; color: var(--text); }
+.qz-rev-ic { flex: 0 0 auto; }
+.qz-rev.ok .qz-rev-ic { color: var(--primary); }
+.qz-rev.bad .qz-rev-ic { color: #b23b3b; }
+.qz-rev-a { font-size: 13px; line-height: 1.85; color: var(--text); margin-top: 8px; }
+.qz-rev-b { font-size: 13px; line-height: 1.85; color: #b23b3b; margin-top: 4px; }
+.qz-rev-e { font-size: 13px; line-height: 1.85; color: var(--text-soft); margin-top: 6px; }
+
+.qz-scoreitem {
+  display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box;
+  text-align: right; font-family: inherit; color: inherit;
+  padding: 14px 16px; margin-bottom: 10px; cursor: pointer;
+}
+.qz-si-main { flex: 1 1 auto; min-width: 0; }
+.qz-si-t { font-size: 14px; font-weight: 700; color: var(--text); }
+.qz-si-d { font-size: 12px; color: var(--text-soft); margin-top: 4px; }
+.qz-si-s { flex: 0 0 auto; font-size: 18px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+
+.qz-empty { text-align: center; font-size: 14px; line-height: 1.9; color: var(--text-soft); padding: 28px 16px; }
+
+/* ---------- النسخة الثانية: تقدم ومستويات وتحديات ---------- */
+.qz-stat { padding: 14px 16px; margin-bottom: 12px; }
+.qz-stat-row { display: flex; text-align: center; }
+.qz-stat-cell { flex: 1; }
+.qz-stat-n { font-size: 20px; font-weight: 700; color: var(--primary); }
+.qz-stat-l { font-size: 11px; color: var(--text-soft); margin-top: 2px; }
+.qz-level-line { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-soft); }
+.qz-lvl-dots { display: flex; gap: 4px; }
+.qz-lvl-dots i { width: 16px; height: 6px; border-radius: 999px; background: var(--bg-soft); display: block; }
+.qz-lvl-dots i.on { background: var(--primary); }
+
+.qz-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.qz-chal { padding: 12px 10px; text-align: center; cursor: pointer; font-family: inherit; color: inherit; }
+.qz-chal.done { border-color: var(--primary); }
+.qz-chal-ic { font-size: 20px; }
+.qz-chal-t { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.qz-chal-s { font-size: 11px; color: var(--text-soft); margin-top: 3px; line-height: 1.6; }
+
+.qz-lvlcard { padding: 14px 16px; margin-bottom: 10px; }
+.qz-lvlcard.locked { opacity: .62; }
+.qz-lvlhead { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+.qz-lvlbadge { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; background: var(--bg-soft); color: var(--text-soft); border: 1px solid var(--border); }
+.qz-lvlbadge.ok { background: var(--primary); color: #fff; border-color: var(--primary); }
+.qz-lvlt { font-size: 15px; font-weight: 700; color: var(--text); }
+.qz-tick { color: var(--primary); }
+.qz-lvls { font-size: 12px; color: var(--text-soft); margin-top: 3px; line-height: 1.7; }
+.qz-lvlb { font-size: 11px; color: var(--text-soft); margin-top: 4px; }
+.qz-locknote { font-size: 12px; color: var(--text-soft); text-align: center; padding: 6px 0 2px; }
+
+.qz-chipsline { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; }
+.qz-lvlpill { font-size: 11px; font-weight: 700; color: var(--primary); background: var(--accent-soft); border-radius: 999px; padding: 3px 10px; }
+.qz-streak { font-size: 11px; font-weight: 700; color: #b8741a; background: rgba(201,169,97,.18); border-radius: 999px; padding: 3px 10px; margin-inline-start: auto; }
+
+.qz-fb-a { font-size: 13px; color: var(--text); margin: 6px 0; }
+.qz-streakbox { border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px; font-weight: 700; line-height: 1.8; color: #7a4d0a; background: rgba(201,169,97,.22); border: 1px solid rgba(201,169,97,.5); }
+[data-theme=dark] .qz-streakbox { color: #e8cf94; }
+
+.qz-resmeta { font-size: 12px; color: var(--text-soft); margin-top: 6px; }
+
+.qz-cert { position: relative; border-radius: var(--radius); padding: 22px 18px; margin: 6px 0 14px; text-align: center; overflow: hidden;
+  background: linear-gradient(160deg, var(--card), var(--bg-soft)); border: 1px solid var(--accent); box-shadow: var(--shadow); }
+.qz-cert-glow { position: absolute; inset: -40% -10% auto -10%; height: 120px; background: radial-gradient(closest-side, rgba(201,169,97,.35), transparent); }
+.qz-cert-t { position: relative; font-size: 20px; font-weight: 700; color: var(--primary); }
+.qz-cert-sub { position: relative; font-size: 12px; color: var(--text-soft); margin-top: 4px; }
+.qz-cert-lvl { position: relative; font-size: 17px; font-weight: 700; margin-top: 12px; color: var(--text); }
+.qz-cert-sc { position: relative; font-size: 13px; color: var(--text-soft); margin-top: 6px; }
+.qz-cert-date { position: relative; font-size: 11px; color: var(--text-soft); margin-top: 10px; }
+.qz-cert-brand { position: relative; font-size: 11px; color: var(--accent); margin-top: 12px; letter-spacing: .3px; }
+
+.qz-confetti { display: flex; justify-content: center; gap: 6px; margin: -6px 0 14px; }
+.qz-confetti i { width: 7px; height: 7px; border-radius: 2px; display: block; background: var(--accent); opacity: .9; animation: qzPop .9s ease-in-out infinite alternate; }
+.qz-confetti i:nth-child(3n) { background: var(--primary); animation-delay: .15s; }
+.qz-confetti i:nth-child(4n) { background: #b23b3b; animation-delay: .3s; }
+.qz-confetti i:nth-child(2n) { animation-delay: .45s; }
+@keyframes qzPop { from { transform: translateY(0) scale(.8); opacity: .5; } to { transform: translateY(-7px) scale(1.1); opacity: 1; } }
+
+.qz-badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.qz-badge { padding: 14px 12px; text-align: center; opacity: .55; }
+.qz-badge.on { opacity: 1; border-color: var(--accent); }
+.qz-badge-ic { font-size: 22px; }
+.qz-badge-t { font-size: 13px; font-weight: 700; margin-top: 6px; }
+.qz-badge-s { font-size: 11px; color: var(--text-soft); margin-top: 4px; line-height: 1.6; }
+
+.qz-note { font-size: 12px; color: var(--text-soft); margin: 0 2px 10px; }
+
+
+/* ---------- الشهادة المزخرفة ---------- */
+.qz-certfull { margin: 6px 0 14px; }
+.cf2 {
+  position: relative; padding: 10px; border-radius: 14px;
+  background: linear-gradient(160deg, #fdf9ec 0%, #f7f0dd 55%, #f1e7cf 100%);
+  box-shadow: 0 0 0 2px #b9974f, 0 0 0 6px #fdf9ec, 0 0 0 8px #c9a961, 0 16px 34px rgba(13,92,74,.20);
+  color: #1f2a24;
+}
+.cf2-band {
+  position: absolute; inset: 10px; border-radius: 10px; pointer-events: none;
+  border: 11px solid transparent;
+  border-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M12 3l2.2 6.3L20.5 12l-6.3 2.7L12 21l-2.2-6.3L3.5 12l6.3-2.7z' fill='%23c9a961' fill-opacity='0.85'/></svg>") 11 repeat;
+  opacity: .55;
+}
+.cf2-in { position: relative; padding: 20px 14px 18px; text-align: center; }
+.cf2-star { position: absolute; color: #b9974f; font-size: 13px; opacity: .9; }
+.cf2-star.s1 { top: 16px; inset-inline-start: 16px; }
+.cf2-star.s2 { top: 16px; inset-inline-end: 16px; }
+.cf2-star.s3 { bottom: 16px; inset-inline-start: 16px; }
+.cf2-star.s4 { bottom: 16px; inset-inline-end: 16px; }
+.cf2-medal {
+  width: 76px; height: 76px; margin: 4px auto 10px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; position: relative;
+  background: radial-gradient(circle at 35% 25%, #fffdf4, #efe2c0);
+  box-shadow: 0 0 0 3px #c9a961, inset 0 0 0 5px #fdf9ec, inset 0 0 0 6px #e2cd97;
+}
+.cf2-medal img { width: 46px; height: 46px; display: block; }
+.cf2-app { font-size: 11px; color: #7c8a80; letter-spacing: .3px; }
+.cf2-title {
+  font-family: "Aref Ruqaa", "Amiri Quran", "Scheherazade New", serif;
+  font-size: 32px; line-height: 1.9; margin-top: 0; font-weight: 400; letter-spacing: .5px;
+  background: linear-gradient(180deg, #14805f, #0d5c4a 60%, #b9974f);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.cf2-orn { color: #c9a961; font-size: 11px; letter-spacing: 1px; margin: 2px 0 12px; }
+.cf2-sub { font-size: 12.5px; color: #4a5a52; }
+.cf2-level { font-size: 21px; font-weight: 700; color: #0d5c4a; margin-top: 8px; }
+.cf2-verse {
+  font-family: "Amiri Quran", "Scheherazade New", serif; font-size: 17px; line-height: 2.1;
+  color: #1f2a24; margin: 14px 4px 4px; padding: 10px 8px;
+  border-top: 1px solid rgba(201,169,97,.55); border-bottom: 1px solid rgba(201,169,97,.55);
+}
+.cf2-vref { font-size: 10.5px; color: #8a978d; margin-top: 6px; }
+.cf2-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 4px 10px; }
+.cf2-score, .cf2-date { font-size: 11px; color: #6d7b72; line-height: 1.7; flex: 1 1 0; min-width: 0; }
+.cf2-date b { font-size: 11.5px !important; line-height: 1.6; }
+.cf2-score b, .cf2-date b { font-size: 13px; color: #0d5c4a; display: block; margin-top: 2px; }
+.cf2-seal {
+  flex: 0 0 auto; width: 76px; height: 76px; border-radius: 50%; transform: rotate(-9deg);
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 11px; font-weight: 700; color: #5b4519; line-height: 1.35;
+  background: radial-gradient(circle at 35% 25%, #f9ecc4, #e3c478 60%, #c19f52);
+  box-shadow: 0 0 0 2px #a9873f, inset 0 0 0 4px #f7e6b8;
+}
+.cf2-foot { font-size: 10.5px; color: #b9974f; letter-spacing: .4px; margin-top: 8px; }
+
+/* اسم الطالب في الشهادة */
+.cf2-name { font-size: 22px; font-weight: 700; color: #b9974f; margin-top: 4px; line-height: 1.6; word-break: break-word; }
+.cf2-namebox { display: flex; gap: 6px; margin: 10px 2px 2px; }
+.qz-nameinput {
+  flex: 1 1 auto; min-width: 0; font-family: inherit; font-size: 14px; padding: 9px 12px;
+  border-radius: var(--radius-sm); border: 1px solid #c9a961; background: #fffdf6; color: #1f2a24;
+  text-align: right; -webkit-appearance: none; appearance: none;
+}
+.qz-nameinput::placeholder { color: #a9a294; }
+.qz-namebtn {
+  flex: 0 0 auto; font-family: inherit; font-size: 13px; font-weight: 700; padding: 0 14px;
+  border-radius: var(--radius-sm); border: 1px solid #0d5c4a; background: #0d5c4a; color: #fff; cursor: pointer;
+}
+.cf2-nameedit {
+  display: inline-block; margin-top: 8px; font-family: inherit; font-size: 11px; color: #8a978d;
+  background: transparent; border: 0; border-bottom: 1px dotted #b9b09b; padding: 2px 4px; cursor: pointer;
+}
+.cf2-seal-star { font-size: 20px; color: #8a6d2f; }
+
+/* اسمك في الشهادة — بطاقة القسم */
+.qz-namecard { width: 100%; text-align: right; margin-top: 10px; padding: 12px 14px; }
+.qz-namelbl { font-size: 11.5px; color: #6d7b72; }
+.qz-namerow { display: flex; align-items: center; gap: 8px; justify-content: flex-start; font-family: inherit; border: 0; cursor: pointer; }
+.qz-namerow b { font-size: 14px; color: #0d5c4a; flex: 1 1 auto; }
+.qz-namechg { font-size: 11px; color: #b9974f; border-bottom: 1px dotted #c9a961; }
+.qz-namecard .qz-namebox { margin-top: 8px; }
