@@ -140,6 +140,16 @@
     </style>
     <link rel="me" href="https://www.facebook.com/bassam.alsayed.2025" />
     <link rel="me" href="https://www.linkedin.com/in/bassam-alsayed-b64400363" />
+  <style data-bsm-offline-theme>
+    html[data-theme="dark"] #bsm-offline-notice {
+      color: #fbbf24 !important;
+      background: rgba(251,191,36,.16) !important;
+      border-bottom: 1px solid rgba(251,191,36,.58) !important;
+    }
+    html[data-theme="dark"] #bsm-offline-notice > span[aria-hidden="true"] {
+      background: #fbbf24 !important;
+    }
+  </style>
   <script>
 (function(){
   var offlineCycle=!navigator.onLine, shown=false, timer=null, line=null, lineText=null;
@@ -163,7 +173,7 @@
       line.setAttribute("role","status");
       line.setAttribute("aria-live","polite");
       line.hidden=true;
-      line.style.cssText="box-sizing:border-box;width:100%;max-width:900px;margin:0 auto;padding:4px 14px;display:none;align-items:center;justify-content:center;gap:6px;font-size:11px;line-height:1.3;color:#92400e;background:rgba(180,83,9,0.08);border-bottom:1px solid rgba(180,83,9,0.18)";
+      line.style.cssText="box-sizing:border-box;width:100%;max-width:900px;margin:0 auto;padding:4px 14px;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;font-size:11px;line-height:1.3;color:#92400e;background:rgba(180,83,9,0.08);border-bottom:1px solid rgba(180,83,9,0.18)";
       var dot=document.createElement("span");
       dot.setAttribute("aria-hidden","true");
       dot.style.cssText="width:6px;height:6px;border-radius:50%;background:#b45309;flex-shrink:0";
