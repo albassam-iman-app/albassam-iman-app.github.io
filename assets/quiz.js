@@ -73,7 +73,7 @@
   }
   function fresh() {
     return { v: 2, xp: 0, unlocked: 1, levels: {}, badges: [], seen: {}, mistakes: {},
-      streakBest: 0, tests: 0, answered: 0, correct: 0, days: {},
+      streakBest: 0, tests: 0, answered: 0, correct: 0, days: {}, name: '',
       daily: {}, weekly: {}, certs: {}, lastPlayed: null };
   }
   function st() {
@@ -86,6 +86,7 @@
     if (!s.mistakes) s.mistakes = {};
     if (!s.days) s.days = {};
     if (!s.certs) s.certs = {};
+    if (typeof s.name !== 'string') s.name = '';
     return s;
   }
   function save(s) { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
@@ -273,9 +274,10 @@
       }
     }
     save(s);
-    S.mode = 'result';
-    try { ctx.replace({ bsm: 'h2', v: 'quiz', qz: 'result' }); } catch (e) {}
-    ctx.rerender({ qz: 'result' });
+    var showCert = !!(S.result && S.result.cert);
+    S.mode = showCert ? 'cert' : 'result';
+    try { ctx.replace({ bsm: 'h2', v: 'quiz', qz: showCert ? 'cert' : 'result' }); } catch (e) {}
+    ctx.rerender({ qz: showCert ? 'cert' : 'result' });
   }
 
   /* ------------------------------- helpers ------------------------------- */
@@ -289,6 +291,14 @@
       var hh = d.getHours(), mm = d.getMinutes();
       var ap = hh < 12 ? 'ص' : 'م'; hh = hh % 12; if (!hh) hh = 12;
       return days[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + ' — ' + ar(hh) + ':' + ar(mm < 10 ? '0' + mm : mm) + ' ' + ap;
+    } catch (e) { return ''; }
+  }
+  function fmtDateShort(t) {
+    try {
+      var d = new Date(t);
+      var days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      var months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      return days[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + ' ' + ar(d.getFullYear());
     } catch (e) { return ''; }
   }
   var ICON_BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
@@ -464,10 +474,136 @@
         (a.ok ? '' : '<div class="qz-rev-b">إجابتك: ' + esc((it.o || [])[a.c] || '') + '</div>') +
         '<div class="qz-rev-e">' + esc(it.ex || '') + '</div></div>';
     });
-    h += '<button type="button" class="qz-btn" data-qz="retry">إعادة الاختبار</button>';
+    if (r.cert) h += '<button type="button" class="qz-btn" data-qz="cert">عرض الشهادة</button>';
+    h += '<button type="button" class="qz-btn' + (r.cert ? ' ghost' : '') + '" data-qz="retry">إعادة الاختبار</button>';
     h += '<button type="button" class="qz-btn ghost" data-qz="levels">المستويات</button>';
     h += '<button type="button" class="qz-btn ghost" data-qz="home">الصفحة الرئيسية</button>';
     return h;
+  }
+
+  function screenCert() {
+    var r = S.result;
+    if (!r || !r.cert) { S.mode = 'result'; return screenResult(); }
+    var L = levelOf(r.lvl);
+    var nm = (st().name || '').trim();
+    var h = '<div class="qz-certfull"><div class="cf2">' +
+      '<div class="cf2-band"></div>' +
+      '<i class="cf2-star s1">✦</i><i class="cf2-star s2">✦</i><i class="cf2-star s3">✦</i><i class="cf2-star s4">✦</i>' +
+      '<div class="cf2-in">' +
+      '<div class="cf2-medal"><img src="/icon.svg" alt=""><span class="cf2-ring"></span></div>' +
+      '<div class="cf2-app">تطبيق البسّام</div>' +
+      '<div class="cf2-title">شهادة إنجاز</div>' +
+      '<div class="cf2-orn">✦ ─────── ✦ ─────── ✦</div>' +
+      (nm ? '<div class="cf2-sub">تُمنح هذه الشهادة إلى</div><div class="cf2-name">' + esc(nm) + '</div>' :
+        '<div class="cf2-sub">تُمنح هذه الشهادة تقديرًا لإتمام</div>') +
+      (S.editName || !nm ? '<div class="cf2-namebox"><input type="text" class="qz-nameinput" data-name-input maxlength="40" placeholder="اكتب اسمك" value="' + esc(nm) + '"><button type="button" class="qz-namebtn" data-qz="savename">حفظ الاسم</button></div>' : '<button type="button" class="cf2-nameedit" data-qz="editname">تغيير الاسم</button>') +
+      '<div class="cf2-level">المستوى ' + ar(r.lvl) + ' — ' + esc(L.name) + '</div>' +
+      '<div class="cf2-verse">﴿ وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ ﴾</div>' +
+      '<div class="cf2-vref">سورة التوبة — الآية ١٠٥</div>' +
+      '<div class="cf2-row"><div class="cf2-score">النتيجة<br><b>' + ar(r.cert.score) + ' من ' + ar(r.cert.n) + '</b></div>' +
+      '<div class="cf2-seal"><span class="cf2-seal-star">✦</span></div>' +
+      '<div class="cf2-date">التاريخ<br><b>' + esc(fmtDateShort(r.cert.date)) + '</b></div></div>' +
+      '<div class="cf2-foot">البسّام — رفيقك الإيماني الهادئ</div>' +
+      '</div></div></div>';
+    h += '<button type="button" class="qz-btn" data-qz="certdownload">تحميل الشهادة</button>';
+    h += '<button type="button" class="qz-btn ghost" data-qz="certback">مراجعة الأسئلة</button>';
+    return h;
+  }
+
+  function starPath(g, cx, cy, r, fill) {
+    g.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var a = (Math.PI / 4) * i;
+      var rr = i % 2 === 0 ? r : r * 0.42;
+      var x = cx + Math.sin(a) * rr, y = cy - Math.cos(a) * rr;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath(); g.fillStyle = fill; g.fill();
+  }
+
+  function downloadCert() {
+    var r = S.result;
+    if (!r || !r.cert) return;
+    var L = levelOf(r.lvl);
+    var W = 1080, H = 1520;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    var img = new Image();
+    img.onload = function () { draw(img); };
+    img.onerror = function () { draw(null); };
+    img.src = '/icon.svg';
+
+    function draw(logo) {
+      /* خلفية */
+      var bg = g.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#fdf8ea'); bg.addColorStop(.5, '#f6efdc'); bg.addColorStop(1, '#f1e7cf');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      /* إطار هندسي بنجمات */
+      g.strokeStyle = '#b9974f'; g.lineWidth = 10; g.strokeRect(30, 30, W - 60, H - 60);
+      g.lineWidth = 2.5; g.strokeRect(52, 52, W - 104, H - 104);
+      g.lineWidth = 1.2; g.strokeRect(66, 66, W - 132, H - 132);
+      var step = 46, pad = 41;
+      for (var x = pad; x <= W - pad; x += step) { starPath(g, x, pad, 6, '#c9a961'); starPath(g, x, H - pad, 6, '#c9a961'); }
+      for (var y = pad; y <= H - pad; y += step) { starPath(g, pad, y, 6, '#c9a961'); starPath(g, W - pad, y, 6, '#c9a961'); }
+      /* ميدالية بالشعار */
+      var cx = W / 2, cy = 250;
+      var mg = g.createRadialGradient(cx, cy - 30, 10, cx, cy, 96);
+      mg.addColorStop(0, '#fffdf4'); mg.addColorStop(1, '#f0e3c2');
+      g.beginPath(); g.arc(cx, cy, 92, 0, Math.PI * 2); g.fillStyle = mg; g.fill();
+      g.lineWidth = 6; g.strokeStyle = '#c9a961'; g.stroke();
+      g.lineWidth = 1.6; g.beginPath(); g.arc(cx, cy, 78, 0, Math.PI * 2); g.stroke();
+      if (logo) { try { g.drawImage(logo, cx - 52, cy - 52, 104, 104); } catch (e) {} }
+      /* النصوص */
+      g.direction = 'rtl'; g.textAlign = 'center';
+      g.fillStyle = '#5a6b62'; g.font = '500 26px Tajawal, sans-serif';
+      g.fillText('تطبيق البسّام', cx, 388);
+      g.fillStyle = '#0d5c4a'; g.font = '400 92px "Aref Ruqaa", "Amiri Quran", serif';
+      g.fillText('شهادة إنجاز', cx, 506);
+      g.fillStyle = '#c9a961'; g.font = '400 26px Tajawal, sans-serif';
+      g.fillText('✦ ─────── ✦ ─────── ✦', cx, 556);
+      var nm = (st().name || '').trim();
+      g.fillStyle = '#4a5a52'; g.font = '500 30px Tajawal, sans-serif';
+      g.fillText(nm ? 'تُمنح هذه الشهادة إلى' : 'تُمنح هذه الشهادة تقديرًا لإتمام', cx, 626);
+      var yLvl = 716;
+      if (nm) {
+        g.fillStyle = '#b9974f'; g.font = '700 46px Tajawal, sans-serif';
+        g.fillText(nm, cx, 684, 700);
+        yLvl = 762;
+      }
+      g.fillStyle = '#0d5c4a'; g.font = '700 58px Tajawal, sans-serif';
+      g.fillText('المستوى ' + ar(r.lvl) + ' — ' + L.name, cx, yLvl);
+      g.fillStyle = '#1f2a24'; g.font = '400 40px "Amiri Quran", "Scheherazade New", serif';
+      g.fillText('﴿ وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ ﴾', cx, yLvl + 104);
+      g.fillStyle = '#7c8a80'; g.font = '400 24px Tajawal, sans-serif';
+      g.fillText('سورة التوبة — الآية ١٠٥', cx, yLvl + 150);
+      /* صف: النتيجة + الختم + التاريخ */
+      g.fillStyle = '#1f2a24'; g.font = '500 26px Tajawal, sans-serif';
+      g.fillText('النتيجة', 250, 990);
+      g.fillStyle = '#0d5c4a'; g.font = '700 44px Tajawal, sans-serif';
+      g.fillText(ar(r.cert.score) + ' من ' + ar(r.cert.n), 250, 1046);
+      g.fillStyle = '#1f2a24'; g.font = '500 26px Tajawal, sans-serif';
+      g.fillText('التاريخ', W - 250, 990);
+      g.fillStyle = '#0d5c4a'; g.font = '700 24px Tajawal, sans-serif';
+      g.fillText(fmtDateShort(r.cert.date), W - 250, 1046, 210);
+      /* الختم الذهبي */
+      var sx = W / 2, sy = 1030;
+      var sg = g.createRadialGradient(sx - 20, sy - 24, 8, sx, sy, 100);
+      sg.addColorStop(0, '#f7e6b8'); sg.addColorStop(.6, '#e3c478'); sg.addColorStop(1, '#c19f52');
+      g.beginPath(); g.arc(sx, sy, 92, 0, Math.PI * 2); g.fillStyle = sg; g.fill();
+      g.lineWidth = 4; g.strokeStyle = '#a9873f'; g.stroke();
+      g.lineWidth = 1.6; g.beginPath(); g.arc(sx, sy, 76, 0, Math.PI * 2); g.stroke();
+      starPath(g, sx, sy, 16, '#8a6d2f');
+      /* التذييل */
+      g.fillStyle = '#b9974f'; g.font = '500 26px Tajawal, sans-serif';
+      g.fillText('البسّام — رفيقك الإيماني الهادئ', cx, 1290);
+      try {
+        var a = document.createElement('a');
+        a.href = cv.toDataURL('image/png');
+        a.download = 'شهادة-المستوى-' + r.lvl + '.png';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} }, 1500);
+      } catch (e) {}
+    }
   }
 
   function screenMistakes() {
@@ -512,6 +648,7 @@
     }
     if (stt.qz === 'play') { S.mode = 'play'; return screenPlay(); }
     if (stt.qz === 'result') { S.mode = 'result'; return screenResult(); }
+    if (stt.qz === 'cert') { S.mode = 'cert'; return screenCert(); }
     if (stt.qz === 'levels') { S.mode = 'levels'; return screenLevels(); }
     if (stt.qz === 'topics') { S.mode = 'topics'; return screenTopics(); }
     if (stt.qz === 'mistakes') { S.mode = 'mistakes'; return screenMistakes(); }
@@ -548,6 +685,18 @@
     }
     if (act === 'opt') { answer(parseInt(t.getAttribute('data-i'), 10)); return true; }
     if (act === 'next') { next(); return true; }
+    if (act === 'savename') {
+      var inp = document.querySelector('[data-name-input]');
+      var v = inp ? String(inp.value || '').trim().slice(0, 40) : '';
+      var s2 = st(); s2.name = v; save(s2);
+      S.editName = false;
+      ctx.rerender({ qz: 'cert' });
+      return true;
+    }
+    if (act === 'editname') { S.editName = true; ctx.rerender({ qz: 'cert' }); return true; }
+    if (act === 'certdownload') { downloadCert(); return true; }
+    if (act === 'certback') { go('result', { bsm: 'h2', v: 'quiz', qz: 'result' }, false); return true; }
+    if (act === 'cert') { go('cert', { bsm: 'h2', v: 'quiz', qz: 'cert' }, true); return true; }
     if (act === 'levels') { go('levels', { bsm: 'h2', v: 'quiz', qz: 'levels' }, true); return true; }
     if (act === 'topics') { go('topics', { bsm: 'h2', v: 'quiz', qz: 'topics' }, true); return true; }
     if (act === 'mistakes') { go('mistakes', { bsm: 'h2', v: 'quiz', qz: 'mistakes' }, true); return true; }
