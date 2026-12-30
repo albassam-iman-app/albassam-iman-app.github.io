@@ -165,6 +165,9 @@
     h += '<button class="h2-tile wide" data-cat="__shouman"><div class="ic">🕌</div><div style="flex:1">' +
       '<div class="t">محاضرات د. حازم شومان</div>' +
       '<div class="s">التزكية والخطب ورمضان</div></div></button>';
+    h += '<button class="h2-tile wide" data-cat="__quiz"><div class="ic">❓</div><div style="flex:1">' +
+      '<div class="t">الموسوعة الإسلامية – سؤال وجواب</div>' +
+      '<div class="s">اسأل نفسك وتعلّم</div></div></button>';
     h += '<button class="h2-tile wide" data-cat="__fav"><div class="ic">⭐</div><div style="flex:1">' +
       '<div class="t">المفضلة</div><div class="s">' + (f ? 'محفوظة عندك' : 'لسه مفيش حاجة محفوظة') + '</div></div></button>';
     h += '</div>';
@@ -996,6 +999,26 @@
     if (window.BsmProphets && !window.BSM_NAMES) window.BsmProphets.ensureNames(function () { if (view === 'names') renderNames(); });
   }
 
+  var qzKey = '';
+  function renderQuiz(st) {
+    view = 'quiz';
+    if (!window.BsmQuiz) { page.innerHTML = '<div class="qz-empty">بيتم التحميل…</div>'; return; }
+    if (!window.__bsmQuizInit) {
+      window.__bsmQuizInit = 1;
+      window.BsmQuiz.init({
+        push: function (s2) { pushH(s2); },
+        replace: function (s2) { try { history.replaceState(s2, ''); } catch (e) {} },
+        rerender: function (s2) { renderQuiz(s2); }
+      });
+    }
+    var s2 = st || { qz: 'home' };
+    page.innerHTML = window.BsmQuiz.screen(s2);
+    var k = (s2.qz || 'home') + ':' + (window.BsmQuiz.key ? window.BsmQuiz.key() : '');
+    if (k !== qzKey) { qzKey = k; page.scrollTop = 0; }
+    lastKey = 'quiz' + ((s2.qz && s2.qz !== 'home') ? ':' + s2.qz : '');
+    lastScroll = page.scrollTop;
+  }
+
   var IC = {
     back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
   };
@@ -1030,6 +1053,7 @@
     else if (v === 'shouman') { renderShouman(); pushH({ bsm: 'h2', v: 'shouman' }); }
     else if (v === 'shoumancat') { renderShoumanCat(arg); pushH({ bsm: 'h2', v: 'shoumancat', cat: arg }); }
     else if (v === 'shoumanitem') { renderShoumanItem(arg); pushH({ bsm: 'h2', v: 'shoumanitem', id: arg }); }
+    else if (v === 'quiz') { renderQuiz(arg); pushH({ bsm: 'h2', v: 'quiz', qz: (arg && arg.qz) || 'home', cat: (arg && arg.cat) || null }); }
     else { renderGrid(); if (HD === 0) pushH({ bsm: 'h2', v: 'grid' }); }
   }
   function close() {
@@ -1040,6 +1064,13 @@
     var s = e.state || {};
     if (!document.getElementById('sec-hadith') || !root || !root.classList.contains('h2-open')) { HD = 0; return; }
     if (s.bsm === 'h2') {
+      if (s.v === 'quiz') {
+        HD = (s.qz && s.qz !== 'home') ? 1 : 0;
+        view = 'quiz';
+        if (window.BsmQuiz) window.BsmQuiz.restore(s);
+        renderQuiz({ qz: s.qz || 'home', cat: s.cat });
+        return;
+      }
       HD = (s.v === 'prophet' || s.v === 'libitem' || s.v === 'amgaditem' || s.v === 'hazitem' || s.v === 'ghalizitem' || s.v === 'shoumanitem') ? 2 : ((s.v === 'cat' || s.v === 'prophets' || s.v === 'names' || s.v === 'lib' || s.v === 'libcat' || s.v === 'amgad' || s.v === 'amgadcat' || s.v === 'amgadgrp' || s.v === 'haz' || s.v === 'hazcat' || s.v === 'ghaliz' || s.v === 'ghalizcat' || s.v === 'shouman' || s.v === 'shoumancat') ? 1 : 0);
       if (s.v === 'cat') { view = 'cat'; renderCat(s.cat); }
       else if (s.v === 'prophets') { renderProphets(); }
@@ -1071,6 +1102,7 @@
   function bind() {
     page.addEventListener('click', function (e) {
       if (e.target.closest && e.target.closest('a[href]')) return;
+      if (e.target.closest && e.target.closest('[data-qz]')) { if (window.BsmQuiz) window.BsmQuiz.click(e); return; }
       var t = e.target.closest ? e.target.closest('[data-cat],[data-prophet],[data-act],[data-tag],[data-fav],[data-more],[data-copy],[data-share],[data-retry],[data-libcat],[data-libitem],[data-libfav],[data-libshare],[data-liblink],[data-amgadcat],[data-amgaditem],[data-amgadfav],[data-amgadshare],[data-amgadlink],[data-amgmore],[data-amggrp],[data-hazcat],[data-hazitem],[data-hazfav],[data-hazshare],[data-hazlink],[data-hazmore],[data-ghalizcat],[data-ghalizitem],[data-ghalizfav],[data-ghalizshare],[data-ghalizlink],[data-ghalizmore],[data-shoumancat],[data-shoumanitem],[data-shoumanfav],[data-shoumanshare],[data-shoumanlink],[data-shoumanmore]') : null;
       if (!t) return;
       if (t.hasAttribute('data-retry')) { retryData(); return; }
@@ -1207,6 +1239,7 @@
         if (cv === '__haz') { open('haz'); return; }
         if (cv === '__ghaliz') { open('ghaliz'); return; }
         if (cv === '__shouman') { open('shouman'); return; }
+        if (cv === '__quiz') { open('quiz'); return; }
         open('cat', cv); return;
       }
       if (t.hasAttribute('data-act')) { if (HD > 0) { try { history.back(); } catch (e) { renderGrid(); } } else renderGrid(); return; }
@@ -1255,6 +1288,8 @@
       if (lastKey.indexOf('prophet:') === 0) { open('prophets'); open('prophet', lastKey.slice(8)); return; }
       if (lastKey === 'prophets') { open('prophets'); return; }
       if (lastKey === 'names') { open('names'); return; }
+      if (lastKey === 'quiz') { open('quiz'); return; }
+      if (lastKey.indexOf('quiz:') === 0) { open('quiz', { qz: lastKey.slice(5) }); return; }
       if (lastKey === 'lib') { open('lib'); return; }
       if (lastKey.indexOf('libcat:') === 0) { open('lib'); open('libcat', lastKey.slice(7)); return; }
       if (lastKey.indexOf('libitem:') === 0) { open('lib'); open('libitem', lastKey.slice(8)); return; }
