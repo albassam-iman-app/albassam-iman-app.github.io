@@ -275,6 +275,7 @@
     }
     save(s);
     var showCert = !!(S.result && S.result.cert);
+    if (showCert) S.certFrom = 'result';
     S.mode = showCert ? 'cert' : 'result';
     try { ctx.replace({ bsm: 'h2', v: 'quiz', qz: showCert ? 'cert' : 'result' }); } catch (e) {}
     ctx.rerender({ qz: showCert ? 'cert' : 'result' });
@@ -359,6 +360,7 @@
     h += '</div>';
 
     h += '<button type="button" class="qz-btn ghost" data-qz="levels">المستويات الخمسة</button>';
+    if (Object.keys(s.certs || {}).length) h += '<button type="button" class="qz-btn ghost" data-qz="mycerts">شهاداتي</button>';
     h += '<button type="button" class="qz-btn ghost" data-qz="topics">تدريب حسب الموضوع</button>';
     h += '<button type="button" class="qz-btn ghost" data-qz="mistakes">سجل الأخطاء' + (Object.keys(s.mistakes || {}).length ? ' (' + ar(Object.keys(s.mistakes).length) + ')' : '') + '</button>';
     h += '<button type="button" class="qz-btn ghost" data-qz="badges">الشارات</button>';
@@ -369,6 +371,26 @@
     var h = '';
     for (var i = 1; i <= 5; i++) h += '<i class="' + (i <= lvl ? 'on' : '') + '"></i>';
     return h;
+  }
+
+  function screenCerts() {
+    var s = st();
+    var keys = Object.keys(s.certs || {}).filter(function (k) { return /^lv[1-5]$/.test(k); }).sort();
+    var h = bar('شهاداتي');
+    if (!keys.length) {
+      return h + '<div class="qz-empty">لسه مفيش شهادات. خلّص اختبار مستوى ونجح فيه، وهتلاقي شهادتك هنا.</div>';
+    }
+    h += '<div class="qz-certlist">';
+    keys.forEach(function (k) {
+      var n = parseInt(k.slice(2), 10);
+      var L = levelOf(n), c = s.certs[k];
+      h += '<button type="button" class="bassam-card qz-certrow" data-qz="opencert" data-lvl="' + n + '">' +
+        '<span class="qz-certrow-ic">🎖️</span>' +
+        '<span class="qz-certrow-tx"><span class="qz-certrow-t">المستوى ' + ar(n) + ' — ' + esc(L.name) + '</span>' +
+        '<span class="qz-certrow-s">النتيجة ' + ar(c.score) + ' من ' + ar(c.n) + ' · ' + esc(fmtDateShort(c.date)) + '</span></span>' +
+        '<span class="qz-certrow-go">عرض ›</span></button>';
+    });
+    return h + '</div>';
   }
 
   function screenLevels() {
@@ -517,7 +539,7 @@
       '<div class="cf2-foot">البسّام — رفيقك الإيماني الهادئ</div>' +
       '</div></div></div>';
     h += '<button type="button" class="qz-btn" data-qz="certdownload">تحميل الشهادة</button>';
-    h += '<button type="button" class="qz-btn ghost" data-qz="certback">مراجعة الأسئلة</button>';
+    h += '<button type="button" class="qz-btn ghost" data-qz="' + (S.certFrom === 'list' ? 'certlist' : 'certback') + '">' + (S.certFrom === 'list' ? 'رجوع' : 'مراجعة الأسئلة') + '</button>';
     return h;
   }
 
@@ -660,6 +682,7 @@
     if (stt.qz === 'play') { S.mode = 'play'; return screenPlay(); }
     if (stt.qz === 'result') { S.mode = 'result'; return screenResult(); }
     if (stt.qz === 'cert') { S.mode = 'cert'; return screenCert(); }
+    if (stt.qz === 'certs') { S.mode = 'certs'; return screenCerts(); }
     if (stt.qz === 'levels') { S.mode = 'levels'; return screenLevels(); }
     if (stt.qz === 'topics') { S.mode = 'topics'; return screenTopics(); }
     if (stt.qz === 'mistakes') { S.mode = 'mistakes'; return screenMistakes(); }
@@ -708,6 +731,18 @@
     if (act === 'certdownload') { downloadCert(); return true; }
     if (act === 'certback') { go('result', { bsm: 'h2', v: 'quiz', qz: 'result' }, false); return true; }
     if (act === 'cert') { go('cert', { bsm: 'h2', v: 'quiz', qz: 'cert' }, true); return true; }
+    if (act === 'mycerts') { go('certs', { bsm: 'h2', v: 'quiz', qz: 'certs' }, true); return true; }
+    if (act === 'certlist') { go('certs', { bsm: 'h2', v: 'quiz', qz: 'certs' }, false); return true; }
+    if (act === 'opencert') {
+      var oc = parseInt(t.getAttribute('data-lvl'), 10) || 0;
+      var cc = st().certs['lv' + oc];
+      if (cc) {
+        S.result = { n: cc.n, score: cc.score, kind: 'level', lvl: oc, passed: true, xp: 0, cert: cc };
+        S.certFrom = 'list';
+        go('cert', { bsm: 'h2', v: 'quiz', qz: 'cert' }, true);
+      }
+      return true;
+    }
     if (act === 'levels') { go('levels', { bsm: 'h2', v: 'quiz', qz: 'levels' }, true); return true; }
     if (act === 'topics') { go('topics', { bsm: 'h2', v: 'quiz', qz: 'topics' }, true); return true; }
     if (act === 'mistakes') { go('mistakes', { bsm: 'h2', v: 'quiz', qz: 'mistakes' }, true); return true; }
