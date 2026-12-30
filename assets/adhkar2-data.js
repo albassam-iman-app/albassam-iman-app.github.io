@@ -1,4 +1,3 @@
-
 window.BSM_ADHKAR2 = {
 "version": 2,
 "groups": [
