@@ -163,7 +163,7 @@
       line.setAttribute("role","status");
       line.setAttribute("aria-live","polite");
       line.hidden=true;
-      line.style.cssText="box-sizing:border-box;width:100%;max-width:900px;margin:0 auto;padding:4px 14px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;line-height:1.3;color:#92400e;background:rgba(180,83,9,0.08);border-bottom:1px solid rgba(180,83,9,0.18)";
+      line.style.cssText="box-sizing:border-box;width:100%;max-width:900px;margin:0 auto;padding:4px 14px;display:none;align-items:center;justify-content:center;gap:6px;font-size:11px;line-height:1.3;color:#92400e;background:rgba(180,83,9,0.08);border-bottom:1px solid rgba(180,83,9,0.18)";
       var dot=document.createElement("span");
       dot.setAttribute("aria-hidden","true");
       dot.style.cssText="width:6px;height:6px;border-radius:50%;background:#b45309;flex-shrink:0";
@@ -178,11 +178,12 @@
     if(!offlineCycle || shown || !placeNotice()) return;
     shown=true;
     line.hidden=false;
+    line.style.display="flex";
     if(timer) clearTimeout(timer);
-    timer=setTimeout(function(){line.hidden=true;timer=null;},2000);
+    timer=setTimeout(function(){line.hidden=true;line.style.display="none";timer=null;},2000);
   }
   function wentOffline(){offlineCycle=true;shown=false;ensureNotice();}
-  function wentOnline(){offlineCycle=false;shown=false;if(timer){clearTimeout(timer);timer=null;}if(line)line.hidden=true;hideOldNotice();}
+  function wentOnline(){offlineCycle=false;shown=false;if(timer){clearTimeout(timer);timer=null;}if(line){line.hidden=true;line.style.display="none";}hideOldNotice();}
   window.addEventListener("offline",wentOffline);
   window.addEventListener("online",wentOnline);
   new MutationObserver(function(){hideOldNotice();ensureNotice();}).observe(document.documentElement,{childList:true,subtree:true});
